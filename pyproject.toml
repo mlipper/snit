@@ -23,6 +23,9 @@ requires = ["uv_build>=0.13.13,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]
+# Live runs report one stevedore DeprecationWarning ("verify_requirements ... is now a no-op").
+# Tavern 3.7.2 still passes that argument; it is harmless. Left unfiltered as a reminder to
+# upgrade Tavern once a release drops it.
 pythonpath = ["suites"]
 markers = [
     "integration: requires a running target service (for Geoclient, http://localhost:9090/geoclient/v2)",
