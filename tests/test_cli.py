@@ -171,7 +171,7 @@ def write_csv_check(directory: Path) -> None:
 
 
 def test_csv_cases_send_matching_queries_and_report_ids(tmp_path: Path, server: str) -> None:
-    suite = tmp_path / "service" / "baseline"
+    suite = tmp_path / "service" / "shared"
     suite.mkdir(parents=True)
     write_csv_check(suite)
     result = run_cli(str(suite), "-b", server, "--junit-xml", "r.xml", cwd=tmp_path)

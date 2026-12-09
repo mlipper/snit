@@ -9,7 +9,7 @@ When reviewing a pull request, check that:
   `integration` mark, and do not hard-code the service URL. Geoclient includes `../common.yaml`
   and sends `f: json`.
 - CSV requests use unique case IDs with matching YAML assertions; blank values omit parameters.
-- Baseline, release-specific checks, and offline runner tests remain separate.
+- Shared, release-specific checks, and offline runner tests remain separate.
 - Assertions avoid volatile values (`id`, `request` text, dates) and do not depend on whitespace
   inside Geosupport values.
 - Offline tests (`uv run pytest tests -m "not integration"`) cover only the CLI and CSV utilities and still pass without any external service.

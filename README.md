@@ -20,7 +20,7 @@ Run these commands from the repository root:
 ```bash
 uv sync
 uv run pkm --help
-uv run pkm suites/geoclient/baseline \
+uv run pkm suites/geoclient/shared \
   --base-url http://localhost:9090/geoclient/v2 \
   --junit-xml report.xml
 ```
@@ -29,8 +29,8 @@ The service must already be running. Supply its URL with `--base-url`, `PKM_BASE
 or an environment configuration:
 
 ```bash
-uv run pkm suites/geoclient/baseline --env staging
-uv run pkm suites/geoclient/baseline/test_bbl.tavern.yaml --base-url "$PKM_BASE_URL"
+uv run pkm suites/geoclient/shared --env staging
+uv run pkm suites/geoclient/shared/test_bbl.tavern.yaml --base-url "$PKM_BASE_URL"
 ```
 
 `--env staging` loads `configs/staging.yaml`; the example configurations use placeholder URLs.
@@ -47,8 +47,7 @@ tests/                         offline tests of the CLI and CSV loader
 suites/
   geoclient/
     common.yaml                shared configuration; no fixed deployment URL
-    openapi.yml                service contract
-    baseline/
+    shared/
       requests/
         address.csv
         bbl.csv
@@ -57,19 +56,16 @@ suites/
       ...                      other endpoint checks
     v2.0.4/
       test_version.tavern.yaml  release-specific check
-    reference/                 historical captures; never test inputs
-  httpbin/
-    baseline/
-      test_httpbin.tavern.yaml
+    reference/                 service contract (openapi.yml) and historical captures; never test inputs
 configs/                       deployment configuration
 ```
 
-`baseline/` contains reusable contract checks. Version directories contain additional
-release-specific checks or bug regressions; they do not replace the baseline or replay captures.
+`shared/` contains reusable contract checks. Version directories contain additional
+release-specific checks or bug regressions; they do not replace the shared checks or replay captures.
 Select the relevant directories explicitly:
 
 ```bash
-uv run pkm suites/geoclient/baseline suites/geoclient/v2.0.4 \
+uv run pkm suites/geoclient/shared suites/geoclient/v2.0.4 \
   --base-url "$PKM_BASE_URL" --junit-xml report.xml
 ```
 
@@ -77,7 +73,7 @@ The `v2.0.4` version check intentionally requires that exact release. Do not inc
 checking another version. Avoid selecting the entire service directory when it contains
 checks for incompatible releases.
 
-For another service, create `suites/<service>/baseline/` and optional version directories
+For another service, create `suites/<service>/shared/` and optional version directories
 using the same pattern. Geoclient checks are scoped to Geoclient only.
 
 ## CSV requests and YAML assertions
@@ -149,7 +145,7 @@ the CSV or the static YAML `params` mapping instead.
 
 `request.csv` is a pkm extension loaded by its pytest plugin before Tavern validates the test.
 The extension supports GET query parameters. Ordinary Tavern requests, including other HTTP
-methods, remain supported without CSV. Address and BBL use CSV; the other migrated baseline
+methods, remain supported without CSV. Address and BBL use CSV; the other migrated shared
 checks retain their existing inline Tavern requests.
 
 Assertions are written in YAML. For a regex that needs a variable, which `!re_*` tokens cannot
@@ -165,18 +161,18 @@ JUnit reports include CSV case IDs as test properties.
 
 The GitHub Actions workflow runs offline tests on pushes and pull requests. Its manual
 deployment-check job accepts one or more space-separated suite paths (for example
-`suites/geoclient/baseline suites/geoclient/v2.0.4`) and a target URL, and uploads the JUnit report.
+`suites/geoclient/shared suites/geoclient/v2.0.4`) and a target URL, and uploads the JUnit report.
 A service deployment pipeline can run the same CLI after making its deployment reachable.
 
 ```bash
 uv run pytest tests -m "not integration"   # CLI and CSV loader unit tests; no Geoclient needed
-uv run pkm suites/geoclient/baseline --base-url "$PKM_BASE_URL"  # live checks
+uv run pkm suites/geoclient/shared --base-url "$PKM_BASE_URL"  # live checks
 ```
 
 Direct pytest invocation also supports CSV checks because the plugin is registered on install:
 
 ```bash
-uv run pytest suites/geoclient/baseline -m integration \
+uv run pytest suites/geoclient/shared -m integration \
   --tavern-global-cfg configs/staging.yaml
 ```
 

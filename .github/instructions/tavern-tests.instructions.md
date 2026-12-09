@@ -10,8 +10,8 @@ These rules apply to service suites and their offline tests. Repository-wide gui
 
 - One file per endpoint per suite: `suites/<service>/<suite>/test_<endpoint>.tavern.yaml`. Name a file after the endpoint
   (`test_bbl.tavern.yaml`), not after a scenario.
-- Keep reusable checks in `baseline/` and additive version or bug checks in version directories.
-  Do not duplicate the baseline in every version directory.
+- Keep reusable checks in `shared/` and additive version or bug checks in version directories.
+  Do not duplicate the shared checks in every version directory.
 - Pytest collects `*.tavern.yaml` files itself; do not call `tavern.core.run` from Python tests, which
   would run each YAML test twice.
 - Put shared variables in `suites/<service>/common.yaml` and include it with

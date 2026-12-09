@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       suites:
-        description: Space-separated suite paths, e.g. "suites/geoclient/baseline suites/geoclient/v2.0.4"
+        description: Space-separated suite paths, e.g. "suites/geoclient/shared suites/geoclient/v2.0.4"
         required: true
-        default: suites/geoclient/baseline
+        default: suites/geoclient/shared
       base_url:
         description: Reachable deployed service URL
         required: true

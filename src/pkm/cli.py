@@ -20,7 +20,7 @@ def build_parser() -> argparse.ArgumentParser:
         "paths",
         nargs="+",
         type=Path,
-        help="Tavern files or service suite directories (e.g. suites/geoclient/baseline)",
+        help="Tavern files or service suite directories (e.g. suites/geoclient/shared)",
     )
     parser.add_argument(
         "-b",

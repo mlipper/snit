@@ -14,14 +14,12 @@ suite, not the runner's core. Assertions use live responses only. See [README.md
 |---|---|
 | `src/pkm/cli.py` | The `pkm` CLI: builds pytest arguments, writes a temporary Tavern global config for `{base_url}` and `--var` values, then calls `pytest.main()` |
 | `src/pkm/csv_requests.py` | Registered pytest plugin: resolves CSV case IDs into GET query parameters before Tavern validates tests |
-| `suites/<service>/baseline/` | Reusable contract checks: `test_<endpoint>.tavern.yaml` and optional `requests/<endpoint>.csv` |
+| `suites/<service>/shared/` | Reusable contract checks: `test_<endpoint>.tavern.yaml` and optional `requests/<endpoint>.csv` |
 | `suites/<service>/v<version>/` | Additive release-specific checks and bug regressions |
-| `suites/geoclient/openapi.yml` | Geoclient's endpoint and parameter contract |
-| `suites/httpbin/` | Small httpbin suite (`baseline/`, `common.yaml`) that exercises the runner against a generic service |
 | `tests/test_cli.py` | Unit tests for the CLI, run against a local stub HTTP server (no external services) |
 | `tests/` | Offline tests of the CLI and CSV loader, using inline data or local stubs |
 | `suites/geoclient/common.yaml` | Shared Tavern config; deployment URLs come from the CLI or global config |
-| `suites/geoclient/reference/` | Historical captures and curl commands; not test inputs |
+| `suites/geoclient/reference/` | Geoclient's endpoint and parameter contract (`openapi.yml`), historical captures and curl commands; not test inputs |
 | `configs/` | Example per-environment global configs for the `pkm` CLI |
 
 ## Commands
@@ -31,9 +29,9 @@ Python 3.14 and [uv](https://docs.astral.sh/uv/) are required. Use `uv run`; do 
 ```bash
 uv sync                                          # install dependencies
 uv run pytest tests -m "not integration"         # offline tests only (what CI runs)
-uv run pkm suites/geoclient/baseline -b http://localhost:9090/geoclient/v2
-uv run pkm suites/geoclient/baseline suites/geoclient/v2.0.4 -b http://localhost:9090/geoclient/v2
-uv run pkm suites/geoclient/baseline/test_search.tavern.yaml -b http://localhost:9090/geoclient/v2
+uv run pkm suites/geoclient/shared -b http://localhost:9090/geoclient/v2
+uv run pkm suites/geoclient/shared suites/geoclient/v2.0.4 -b http://localhost:9090/geoclient/v2
+uv run pkm suites/geoclient/shared/test_search.tavern.yaml -b http://localhost:9090/geoclient/v2
 uv run pkm --help                                # the CLI
 ```
 
@@ -51,7 +49,7 @@ or skipping verification silently.
 - CSV has a reserved `case_id` column; all other headers are query parameter names. Blank cells omit
   parameters. `request.csv.file` is relative to the Tavern file; `request.csv.case_id` selects a row.
   Every CSV row must have YAML assertions. Keep CSV and static YAML parameter names disjoint.
-- Keep baseline and version-specific checks separate. Select relevant suites explicitly; an exact
+- Keep shared and version-specific checks separate. Select relevant suites explicitly; an exact
   release check must not be run against other versions.
 - Every Tavern test carries the `integration` pytest marker (registered in `pyproject.toml`).
   Tests that need no external service must not carry it, because CI deselects it.
@@ -106,7 +104,7 @@ Observed against Geoclient 2.0.4; re-check them if the service version changes.
 
 ## TODO
 
-- Migrate remaining Geoclient baseline requests from inline Tavern YAML to CSV; currently only
+- Migrate remaining Geoclient shared requests from inline Tavern YAML to CSV; currently only
   address and BBL use CSV.
 - Preserve the CSV case-isolation regression coverage in `tests/test_cli.py`, which checks that
   parametrized requests use their matching case rows.
