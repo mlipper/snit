@@ -1,0 +1,4 @@
+---
+name: Geoclient service
+description: Target URL is supplied by the CLI or a Tavern global config
+variables: {}

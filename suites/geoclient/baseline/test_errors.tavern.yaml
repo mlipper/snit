@@ -1,0 +1,118 @@
+---
+test_name: GET /{endpoint} without its required parameters returns HTTP 400
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+  - parametrize:
+      key:
+        - endpoint
+        - query
+        - detail
+      vals:
+        - [address, "street=broadway", "Missing both borough and zip request parameters: at least one must be provided."]
+        - [addresspoint, "street=broadway", "Missing both borough and zip request parameters: at least one must be provided."]
+        - [bbl, "borough=manhattan&block=67", "Required parameter 'lot' is not present."]
+        - [bin, "", "Required parameter 'bin' is not present."]
+        - [blockface, "onStreet=broadway&borough=manhattan", "Required parameter 'crossStreetOne' is not present."]
+        - [intersection, "crossStreetOne=broadway&borough=manhattan", "Required parameter 'crossStreetTwo' is not present."]
+        - [normalize, "", "Required parameter 'name' is not present."]
+        - [place, "name=george%20washington%20bridge", "Missing both borough and zip request parameters: at least one must be provided."]
+        - [streetcode, "", "Required parameter 'streetCode' is not present."]
+        - [streetcode/b5sc, "", "Required parameter 'streetCode' is not present."]
+
+stages:
+  - name: Call the endpoint with incomplete arguments
+    request:
+      url: "{base_url}/{endpoint}?{query}"
+      method: GET
+      params:
+        f: json
+    response:
+      status_code: 400
+      headers:
+        content-type: application/json
+      json:
+        status: 400
+        title: Bad Request
+        detail: "{detail}"
+        instance: !anystr
+      # The instance includes the deployment's context path, so match only its end
+      verify_response_with:
+        function: tavern.helpers:validate_regex
+        extra_kwargs:
+          in_jmespath: instance
+          expression: '/{endpoint}$'
+
+---
+test_name: GET {path} returns HTTP 404 for a URL that is not mapped to a service
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+  - parametrize:
+      key: path
+      vals:
+        - nosuchendpoint
+        # The base URI is case-sensitive
+        - Search
+
+stages:
+  - name: Call an unmapped URL
+    request:
+      url: "{base_url}/{path}"
+      method: GET
+      params:
+        input: 120 Broadway
+        f: json
+    response:
+      status_code: 404
+      headers:
+        content-type: application/json
+      json:
+        status: 404
+        title: Not Found
+        detail: !anystr
+        instance: !anystr
+      verify_response_with:
+        function: tavern.helpers:validate_regex
+        extra_kwargs:
+          in_jmespath: instance
+          expression: '/{path}$'
+
+---
+test_name: GET /version negotiates the response format using {description}
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+  - parametrize:
+      key:
+        - description
+        - query
+        - accept
+        - media_type
+      vals:
+        - [the default, "", "*/*", application/json]
+        - [the f=json parameter, "f=json", "*/*", application/json]
+        - [the f=xml parameter, "f=xml", "*/*", application/xml]
+        - [an Accept header for JSON, "", application/json, application/json]
+        - [an Accept header for XML, "", application/xml, application/xml]
+
+stages:
+  - name: Request version information
+    request:
+      url: "{base_url}/version?{query}"
+      method: GET
+      headers:
+        accept: "{accept}"
+    response:
+      status_code: 200
+      headers:
+        content-type: "{media_type}"

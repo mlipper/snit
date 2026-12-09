@@ -1,0 +1,65 @@
+---
+test_name: GET /blockface returns blockface information
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Look up Broadway between W 100 St and W 101 St
+    request:
+      url: "{base_url}/blockface"
+      method: GET
+      params:
+        onStreet: broadway
+        crossStreetOne: w 100 st
+        crossStreetTwo: w 101 st
+        borough: manhattan
+        f: json
+    response:
+      status_code: 200
+      headers:
+        content-type: application/json
+      strict:
+        - json:off
+      json:
+        blockface:
+          geosupportFunctionCode: "3"
+          geosupportReturnCode: "00"
+          firstStreetNameNormalized: BROADWAY
+          firstBoroughName: MANHATTAN
+          boroughCode1In: "1"
+
+---
+test_name: GET /blockface accepts a compass direction
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Look up one side of the street
+    request:
+      url: "{base_url}/blockface"
+      method: GET
+      params:
+        onStreet: broadway
+        crossStreetOne: w 100 st
+        crossStreetTwo: w 101 st
+        borough: manhattan
+        compassDirection: E
+        f: json
+    response:
+      status_code: 200
+      strict:
+        - json:off
+      json:
+        blockface:
+          geosupportFunctionCode: "3"
+          # 01 (success with warnings): the streets only intersect once so the direction is ignored
+          geosupportReturnCode: !re_fullmatch '0[01]'
+          firstStreetNameNormalized: BROADWAY

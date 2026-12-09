@@ -1,0 +1,85 @@
+---
+test_name: GET /streetcode returns the street name for a B7SC street code
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Look up street code 11061001
+    request:
+      url: "{base_url}/streetcode"
+      method: GET
+      params:
+        streetCode: "11061001"
+        f: json
+    response:
+      status_code: 200
+      headers:
+        content-type: application/json
+      strict:
+        - json:off
+      json:
+        streetcode:
+          geosupportFunctionCode: DG
+          geosupportReturnCode: "00"
+          firstStreetNameNormalized: ADAM CLAYTON POWELL JR BOULEVARD
+
+---
+test_name: GET /streetcode accepts more than one street code
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Look up two street codes
+    request:
+      url: "{base_url}/streetcode"
+      method: GET
+      params:
+        streetCode: "11061001"
+        streetCodeTwo: "11361001"
+        f: json
+    response:
+      status_code: 200
+      strict:
+        - json:off
+      json:
+        streetcode:
+          geosupportReturnCode: "00"
+          firstStreetNameNormalized: ADAM CLAYTON POWELL JR BOULEVARD
+          secondStreetNameNormalized: BROADWAY
+
+---
+test_name: GET /streetcode/b5sc returns the same lookup under a top-level response property
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Look up B5SC 110610
+    request:
+      url: "{base_url}/streetcode/b5sc"
+      method: GET
+      params:
+        streetCode: "110610"
+        f: json
+    response:
+      status_code: 200
+      headers:
+        content-type: application/json
+      strict:
+        - json:off
+      json:
+        response:
+          geosupportFunctionCode: D
+          geosupportReturnCode: "00"
+          firstStreetNameNormalized: 7 AVENUE

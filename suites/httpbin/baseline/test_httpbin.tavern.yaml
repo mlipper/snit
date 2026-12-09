@@ -1,0 +1,25 @@
+---
+test_name: GET /get returns expected JSON
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Fetch and validate response
+    request:
+      url: "{base_url}/get"
+      method: GET
+      params:
+        q: hello
+    response:
+      status_code: 200
+      strict:
+        - json:off
+      headers:
+        content-type: application/json
+      json:
+        args:
+          q: hello

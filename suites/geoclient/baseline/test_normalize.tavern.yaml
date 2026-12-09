@@ -1,0 +1,62 @@
+---
+test_name: GET /normalize normalizes a street name using the defaults
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Normalize a street name
+    request:
+      url: "{base_url}/normalize"
+      method: GET
+      params:
+        name: east 158th Street
+        f: json
+    response:
+      status_code: 200
+      headers:
+        content-type: application/json
+      strict:
+        - json:off
+      json:
+        normalize:
+          geosupportFunctionCode: "N*"
+          geosupportReturnCode: "00"
+          streetName1In: EAST 158TH STREET
+          # Geosupport pads the normalized name with significant whitespace
+          firstStreetNameNormalized: !re_fullmatch 'EAST\s+158 STREET'
+          streetNameNormalizationFormatFlagIn: S
+          streetNameNormalizationLengthLimitIn: "32"
+
+---
+test_name: GET /normalize honors the length and format parameters
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Normalize to a compact, 10 character name
+    request:
+      url: "{base_url}/normalize"
+      method: GET
+      params:
+        name: east 158th Street
+        length: "10"
+        format: C
+        f: json
+    response:
+      status_code: 200
+      strict:
+        - json:off
+      json:
+        normalize:
+          geosupportReturnCode: "00"
+          firstStreetNameNormalized: E 158 ST
+          streetNameNormalizationFormatFlagIn: C
+          streetNameNormalizationLengthLimitIn: "10"

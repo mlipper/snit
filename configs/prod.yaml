@@ -1,0 +1,3 @@
+name: prod
+variables:
+  base_url: https://api.example.com

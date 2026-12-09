@@ -1,0 +1,25 @@
+---
+test_name: GET /version identifies the deployed Geoclient 2.0.4 release
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Verify the deployed release
+    request:
+      url: "{base_url}/version"
+      method: GET
+      params:
+        f: json
+    response:
+      status_code: 200
+      strict:
+        - json:off
+      json:
+        geoclientVersion: "2.0.4"
+        geoclientJniVersion: "2.0.4"
+        geoclientParserVersion: "2.0.4"
+        geoclientServiceVersion: "2.0.4"

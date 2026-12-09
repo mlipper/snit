@@ -1,0 +1,354 @@
+---
+test_name: GET /search geocodes {location} as a {request_type}
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+  - parametrize:
+      key:
+        - location
+        - request_type
+      vals:
+        - ["120 Broadway, Manhattan", address]
+        - ["Broadway and Chambers St, Manhattan", intersection]
+
+stages:
+  - name: Search for a single exact location
+    request:
+      url: "{base_url}/search"
+      method: GET
+      params:
+        input: "{location}"
+        f: json
+    response:
+      status_code: 200
+      headers:
+        content-type: application/json
+      strict:
+        - json:off
+      json:
+        status: OK
+        input: "{location}"
+        results:
+          - level: "0"
+            status: EXACT_MATCH
+      verify_response_with:
+        function: tavern.helpers:validate_regex
+        extra_kwargs:
+          in_jmespath: results[0].request
+          expression: '^{request_type} \['
+
+---
+test_name: GET /search resolves a BBL
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Search for a BBL
+    request:
+      url: "{base_url}/search"
+      method: GET
+      params:
+        input: "1000477501"
+        f: json
+    response:
+      status_code: 200
+      headers:
+        content-type: application/json
+      strict:
+        - json:off
+      json:
+        status: OK
+        input: "1000477501"
+        results:
+          - level: "0"
+            status: EXACT_MATCH
+            response:
+              bbl: "1000477501"
+              bblBoroughCode: "1"
+              bblTaxBlock: "00047"
+              bblTaxLot: "7501"
+      verify_response_with:
+        function: tavern.helpers:validate_regex
+        extra_kwargs:
+          in_jmespath: results[0].request
+          expression: '^bbl \['
+
+---
+test_name: GET /search returns possible matches, rejections and tokens for an ambiguous address
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Search without a borough
+    request:
+      url: "{base_url}/search"
+      method: GET
+      params:
+        input: 120 Broadway
+        returnTokens: "true"
+        returnRejections: "true"
+        f: json
+    response:
+      status_code: 200
+      headers:
+        content-type: application/json
+      strict:
+        - json:off
+      json:
+        status: OK
+        input: 120 Broadway
+        results: !anylist
+        parseTree:
+          - text: 120 Broadway
+            type: ADDRESS
+            tokens:
+              - type: HOUSE_NUMBER
+                value: "120"
+              - type: STREET_NAME
+                value: Broadway
+
+---
+test_name: GET /search rejects input that cannot be geocoded
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Search for nonsense
+    request:
+      url: "{base_url}/search"
+      method: GET
+      params:
+        input: zzzzqqq nowhere
+        f: json
+    response:
+      status_code: 200
+      strict:
+        - json:off
+      json:
+        status: REJECTED
+        input: zzzzqqq nowhere
+        results: []
+
+---
+test_name: GET /search requires the input parameter
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Search without input
+    request:
+      url: "{base_url}/search"
+      method: GET
+      params:
+        f: json
+    response:
+      status_code: 400
+      strict:
+        - json:off
+      json:
+        status: 400
+        title: Bad Request
+        detail: "'input' request parameter is required and must not be empty"
+
+---
+test_name: GET /search recognizes {location} as a {request_type} request
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+  - parametrize:
+      key:
+        - location
+        - request_type
+      vals:
+        - ["1000670001", bbl]
+        - ["1079043", bin]
+        - ["Broadway between W 100 St and W 101 St, Manhattan", blockface]
+        - ["george washington bridge, manhattan", place]
+        - ["314 w 100 st 10025", address]
+
+stages:
+  - name: Search for each kind of location
+    request:
+      url: "{base_url}/search"
+      method: GET
+      params:
+        input: "{location}"
+        f: json
+    response:
+      status_code: 200
+      strict:
+        - json:off
+      json:
+        status: OK
+        results:
+          - level: "0"
+            status: EXACT_MATCH
+      verify_response_with:
+        function: tavern.helpers:validate_regex
+        extra_kwargs:
+          in_jmespath: results[0].request
+          expression: '^{request_type} \['
+
+---
+test_name: GET /search resolves the borough from "{location}"
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+  - parametrize:
+      key:
+        - location
+        - token_value
+        - token_type
+        - borough_code
+      vals:
+        - ["80 Monroe Ave SI", SI, BOROUGH_NAME, "5"]
+        - ["93-02 69th Ave, Forest Hills", Forest Hills, CITY_NAME, "4"]
+
+stages:
+  - name: Search with a borough or city name
+    request:
+      url: "{base_url}/search"
+      method: GET
+      params:
+        input: "{location}"
+        returnTokens: "true"
+        f: json
+    response:
+      status_code: 200
+      strict:
+        - json:off
+      json:
+        status: OK
+        # A resolved borough means a single level 0 request
+        results:
+          - level: "0"
+            status: EXACT_MATCH
+            response:
+              boroughCode1In: "{borough_code}"
+        parseTree:
+          - type: COUNTY
+            tokens:
+              - type: "{token_type}"
+                value: "{token_value}"
+
+---
+test_name: GET /search with exactMatchForSingleSuccess={flag} returns a {expected_status}
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+  - parametrize:
+      key:
+        - flag
+        - expected_status
+      vals:
+        - ["false", POSSIBLE_MATCH]
+        - ["true", EXACT_MATCH]
+
+stages:
+  - name: Search for an address that only exists in one borough
+    request:
+      url: "{base_url}/search"
+      method: GET
+      params:
+        input: 350 Jay Street
+        exactMatchForSingleSuccess: "{flag}"
+        f: json
+    response:
+      status_code: 200
+      strict:
+        - json:off
+      json:
+        status: OK
+        results:
+          - level: "1"
+            status: "{expected_status}"
+            response:
+              firstBoroughName: BROOKLYN
+
+---
+test_name: GET /search with similarNamesDistance={distance} returns status {expected_status}
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+  - parametrize:
+      key:
+        - distance
+        - expected_status
+      vals:
+        - ["8", OK]
+        - ["0", REJECTED]
+
+stages:
+  - name: Search for a misspelled street name
+    request:
+      url: "{base_url}/search"
+      method: GET
+      params:
+        input: 120 Broadwy, Manhattan
+        similarNamesDistance: "{distance}"
+        f: json
+    response:
+      status_code: 200
+      strict:
+        - json:off
+      json:
+        status: "{expected_status}"
+
+---
+test_name: GET /search returns the search policy when requested
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Search with returnPolicy
+    request:
+      url: "{base_url}/search"
+      method: GET
+      params:
+        input: 120 Broadway, Manhattan
+        returnPolicy: "true"
+        f: json
+    response:
+      status_code: 200
+      strict:
+        - json:off
+      json:
+        status: OK
+        policy:
+          - name: !anystr
+            description: !anystr

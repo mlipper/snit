@@ -1,0 +1,33 @@
+---
+test_name: GET /intersection returns the point where two streets meet
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Look up Broadway and W 100 St
+    request:
+      url: "{base_url}/intersection"
+      method: GET
+      params:
+        crossStreetOne: broadway
+        crossStreetTwo: w 100 st
+        borough: manhattan
+        f: json
+    response:
+      status_code: 200
+      headers:
+        content-type: application/json
+      strict:
+        - json:off
+      json:
+        intersection:
+          geosupportReturnCode: "00"
+          firstStreetNameNormalized: BROADWAY
+          firstBoroughName: MANHATTAN
+          zipCode: "10025"
+          latitude: !anyfloat
+          longitude: !anyfloat

@@ -1,0 +1,36 @@
+---
+test_name: GET /place geocodes a well-known place given {description}
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+  - parametrize:
+      key:
+        - description
+        - location
+      vals:
+        - [a borough, "borough=manhattan"]
+        - [a zip code, "zip=10033"]
+
+stages:
+  - name: Geocode the George Washington Bridge
+    request:
+      url: "{base_url}/place?name=george%20washington%20bridge&{location}"
+      method: GET
+      params:
+        f: json
+    response:
+      status_code: 200
+      headers:
+        content-type: application/json
+      strict:
+        - json:off
+      json:
+        place:
+          geosupportReturnCode: "00"
+          bbl: "1021780003"
+          firstStreetNameNormalized: GEORGE WASHINGTON BRIDGE
+          latitude: !anyfloat
+          longitude: !anyfloat

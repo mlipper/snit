@@ -1,0 +1,31 @@
+---
+test_name: GET /bin returns property information for a building identification number
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Look up BIN 1079043
+    request:
+      url: "{base_url}/bin"
+      method: GET
+      params:
+        bin: "1079043"
+        f: json
+    response:
+      status_code: 200
+      headers:
+        content-type: application/json
+      strict:
+        - json:off
+      json:
+        bin:
+          geosupportFunctionCode: BN
+          geosupportReturnCode: "00"
+          bbl: "1000670001"
+          buildingIdentificationNumber: "1079043"
+          buildingIdentificationNumberIn: "1079043"
+          firstBoroughName: MANHATTAN

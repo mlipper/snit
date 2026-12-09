@@ -1,0 +1,53 @@
+---
+test_name: GET /version reports Geoclient and Geosupport versions
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Get version information
+    request:
+      url: "{base_url}/version"
+      method: GET
+      params:
+        f: json
+    response:
+      status_code: 200
+      headers:
+        content-type: application/json
+      strict:
+        - json:off
+      json:
+        geoclientVersion: !re_fullmatch '\d+\.\d+\.\d+.*'
+        geoclientJniVersion: !re_fullmatch '\d+\.\d+\.\d+.*'
+        geoclientParserVersion: !re_fullmatch '\d+\.\d+\.\d+.*'
+        geoclientServiceVersion: !re_fullmatch '\d+\.\d+\.\d+.*'
+        accessMethod: !anystr
+        geosupportVersion:
+          release: !anystr
+          version: !re_fullmatch '\d+\.\d+.*'
+          geofilesDirectory: !anystr
+          dsNames: !anylist
+          geoFileInfo:
+            - tag: !anystr
+      save:
+        json:
+          geoclient_version: geoclientVersion
+
+  - name: Verify every component reports the same version
+    request:
+      url: "{base_url}/version"
+      method: GET
+      params:
+        f: json
+    response:
+      status_code: 200
+      strict:
+        - json:off
+      json:
+        geoclientJniVersion: "{geoclient_version}"
+        geoclientParserVersion: "{geoclient_version}"
+        geoclientServiceVersion: "{geoclient_version}"

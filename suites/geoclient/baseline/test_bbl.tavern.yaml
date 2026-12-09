@@ -1,0 +1,35 @@
+---
+test_name: GET /bbl returns property information without zero padding the block and lot
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Look up Manhattan block 67, lot 1
+    request:
+      url: "{base_url}/bbl"
+      method: GET
+      csv:
+        file: requests/bbl.csv
+        case_id: manhattan-block-67
+      params:
+        f: json
+    response:
+      status_code: 200
+      headers:
+        content-type: application/json
+      strict:
+        - json:off
+      json:
+        bbl:
+          geosupportFunctionCode: BL
+          geosupportReturnCode: "00"
+          bbl: "1000670001"
+          bblBoroughCode: "1"
+          bblTaxBlock: "00067"
+          bblTaxLot: "0001"
+          buildingIdentificationNumber: "1079043"
+          firstBoroughName: MANHATTAN

@@ -1,0 +1,31 @@
+---
+test_name: GET /addresspoint finds the address point
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+
+stages:
+  - name: Find the address point for 314 W 100 St
+    request:
+      url: "{base_url}/addresspoint"
+      method: GET
+      params:
+        houseNumber: "314"
+        street: w 100 st
+        borough: manhattan
+        f: json
+    response:
+      status_code: 200
+      headers:
+        content-type: application/json
+      strict:
+        - json:off
+      json:
+        addresspoint:
+          geosupportFunctionCode: AP
+          geosupportReturnCode: "00"
+          addressPointId: !re_search '\S'
+          bbl: "1018887502"
