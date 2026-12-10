@@ -5,7 +5,7 @@ Keep this file short and factual; update it when commands or conventions change.
 
 ## What this project is
 
-`pkm` verifies deployed REST API contracts with CSV request data and Tavern YAML assertions. It is a reusable CI/CD and command-line runner; Geoclient is one service
+`pkm` verifies deployed REST API contracts with CSV request and expected-response data, plus Tavern YAML for anything the CSV cannot express. It is a reusable CI/CD and command-line runner; Geoclient is one service
 suite, not the runner's core. Assertions use live responses only. See [README.md](README.md).
 
 ## Layout
@@ -13,11 +13,13 @@ suite, not the runner's core. Assertions use live responses only. See [README.md
 | Path | Purpose |
 |---|---|
 | `src/pkm/cli.py` | The `pkm` CLI: builds pytest arguments, writes a temporary Tavern global config for `{base_url}` and `--var` values, then calls `pytest.main()` |
-| `src/pkm/csv_requests.py` | Registered pytest plugin: resolves CSV case IDs into GET query parameters before Tavern validates tests |
+| `src/pkm/csv_requests.py` | Registered pytest plugin: resolves CSV case IDs into GET query parameters and `expect.`/`where.` expectations before Tavern validates tests; registers the `!csv_cases` YAML tag and `--pkm-dump` |
+| `src/pkm/expectations.py` | Expectation paths, matchers (`re:`, `*`, `<empty>`, `lit:`), `where` selection, and the `verify_response` function the plugin adds to each CSV case |
 | `suites/<service>/shared/` | Reusable contract checks: `test_<endpoint>.tavern.yaml` and optional `requests/<endpoint>.csv` |
 | `suites/<service>/v<version>/` | Additive release-specific checks and bug regressions |
 | `tests/test_cli.py` | Unit tests for the CLI, run against a local stub HTTP server (no external services) |
-| `tests/` | Offline tests of the CLI and CSV loader, using inline data or local stubs |
+| `tests/test_expectations.py` | Unit tests of the matcher and `where` selection on inline data |
+| `tests/` | Offline tests of the CLI, CSV loader and matcher, using inline data or local stubs |
 | `suites/geoclient/common.yaml` | Shared Tavern config; deployment URLs come from the CLI or global config |
 | `suites/geoclient/reference/` | Geoclient's endpoint and parameter contract (`openapi.yml`), historical captures and curl commands; not test inputs |
 | `configs/` | Example per-environment global configs for the `pkm` CLI |
@@ -32,6 +34,7 @@ uv run pytest tests -m "not integration"         # offline tests only (what CI r
 uv run pkm suites/geoclient/shared -b http://localhost:9090/geoclient/v2
 uv run pkm suites/geoclient/shared suites/geoclient/v2.0.4 -b http://localhost:9090/geoclient/v2
 uv run pkm suites/geoclient/shared/test_search.tavern.yaml -b http://localhost:9090/geoclient/v2
+uv run pkm suites/geoclient/shared --dump        # print requests and CSV assertions; no service needed
 uv run pkm --help                                # the CLI
 ```
 
@@ -46,17 +49,26 @@ or skipping verification silently.
 - Tavern checks live in `suites/<service>/<suite>/test_<endpoint>.tavern.yaml`. See
   [.github/instructions/tavern-tests.instructions.md](.github/instructions/tavern-tests.instructions.md)
   for detailed rules covering suites and their offline tests.
-- CSV has a reserved `case_id` column; all other headers are query parameter names. Blank cells omit
-  parameters. `request.csv.file` is relative to the Tavern file; `request.csv.case_id` selects a row.
-  Every CSV row must have YAML assertions. Keep CSV and static YAML parameter names disjoint.
+- CSV has a reserved `case_id` column. Other headers are query parameter names, except the prefixed
+  `expect.<path>`, `where.<array>[].<field>` and `expect_status` columns. Blank request cells omit
+  parameters; blank expectation cells are not checked. `request.csv.file` is relative to the Tavern file;
+  `request.csv.case_id` selects a row, and `vals: !csv_cases requests/<endpoint>.csv` in `parametrize` lists
+  every row so new rows need no YAML edit. Every CSV row must be used by a Tavern test. Keep CSV and static
+  YAML parameter names disjoint, and never set the status code in both YAML and `expect_status`.
+- Expectation cells compare exactly (padding is significant). `re:<regex>` is a full match, `*` any non-empty
+  value, `<empty>` empty or absent, `lit:<text>` forces a literal. An empty cell is skipped; `""` cannot be
+  used because CSV makes it empty. Paths start at the JSON root: `a.b`, `results[0].x`. An array crossed
+  without an index needs a `where.<array>[].<field>` selector that matches exactly one item. Full rules are
+  in `README.md`.
 - Keep shared and version-specific checks separate. Select relevant suites explicitly; an exact
   release check must not be run against other versions.
 - Every Tavern test carries the `integration` pytest marker (registered in `pyproject.toml`).
   Tests that need no external service must not carry it, because CI deselects it.
 - Assert the behavior the live service actually exhibits. Where it differs from the user guide,
   prefer the service and note the discrepancy in a YAML comment.
-- Geoclient response values are strings, so quote expected values in YAML (`"00"`, not `0`).
-  Coordinate and value-type validation is out of scope for this project.
+- Geoclient response values are strings, so quote expected values in YAML (`"00"`, not `0`); CSV cells
+  need no quoting. Exceptions exist (`latitude`/`longitude` are JSON numbers); the CSV matcher compares
+  the JSON text. Coordinate and value-type validation is out of scope for this project.
 - Do not assert on volatile values (`id`, `request` text, timestamps, file dates) or on whitespace in
   Geosupport values, which is significant and padded.
 - One Tavern file per endpoint per suite. Prefer pure YAML assertions. When a check needs a variable
@@ -104,8 +116,8 @@ Observed against Geoclient 2.0.4; re-check them if the service version changes.
 
 ## TODO
 
-- Migrate remaining Geoclient shared requests from inline Tavern YAML to CSV; currently only
-  address and BBL use CSV.
+- Migrate remaining Geoclient shared requests from inline Tavern YAML to CSV; currently address and BBL
+  (fully) and one `/search` check use CSV expectations.
 - Preserve the CSV case-isolation regression coverage in `tests/test_cli.py`, which checks that
   parametrized requests use their matching case rows.
 - Keep usage details in `README.md` and contributor guidance here and in

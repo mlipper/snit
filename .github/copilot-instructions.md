@@ -8,11 +8,13 @@ When reviewing a pull request, check that:
 - Tavern checks are named `suites/<service>/<suite>/test_<endpoint>.tavern.yaml`, carry the
   `integration` mark, and do not hard-code the service URL. Geoclient includes `../common.yaml`
   and sends `f: json`.
-- CSV requests use unique case IDs with matching YAML assertions; blank values omit parameters.
+- CSV requests use unique case IDs; every row has matching `expect.` columns or YAML assertions. Blank request
+  values omit parameters, blank expectation cells are not checked, and expectation cells compare exactly
+  unless they use `re:`.
 - Shared, release-specific checks, and offline runner tests remain separate.
 - Assertions avoid volatile values (`id`, `request` text, dates) and do not depend on whitespace
   inside Geosupport values.
-- Offline tests (`uv run pytest tests -m "not integration"`) cover only the CLI and CSV utilities and still pass without any external service.
+- Offline tests (`uv run pytest tests -m "not integration"`) cover only the CLI, CSV and expectation utilities and still pass without any external service.
 - No secrets, API keys, credentials or internal hostnames are added, including in `configs/`.
 - `AGENTS.md` is updated when commands, paths or conventions change.
 

@@ -20,12 +20,15 @@ These rules apply to service suites and their offline tests. Repository-wide gui
 - Prefer pure YAML assertions. Python helpers are a last resort: put them in
   `suites/<service>/validators/<endpoint>.py`, referenced from YAML as
   `function: <service>.validators.<endpoint>:<name>`, named `assert_*`, taking the live `response`.
-  `pythonpath = ["suites"]` makes service modules importable. Offline tests in `tests/` cover only the CLI and
-  the CSV loader.
+  `pythonpath = ["suites"]` makes service modules importable. Offline tests in `tests/` cover only the CLI,
+  the CSV loader and the expectation matcher.
 - CSV request files live in `requests/<endpoint>.csv` within a suite. The reserved `case_id` header
-  selects named YAML assertions; other headers are GET query parameters. Blank cells omit parameters.
-  Use `request.csv: {file: requests/<endpoint>.csv, case_id: <id>}`; paths are relative to the YAML.
-  Every row must be covered. Parametrized assertions may use `case_id: "{case_id}"`.
+  names a case; `expect.<path>` columns hold expected response values and `where.<array>[].<field>` columns
+  select array items (rules in `README.md`). Other headers are GET query parameters. Blank request cells omit
+  parameters and blank expectation cells are not checked.
+  Use `request.csv: {file: requests/<endpoint>.csv, case_id: "{case_id}"}` with
+  `parametrize: {key: case_id, vals: !csv_cases requests/<endpoint>.csv}`; paths are relative to the YAML.
+  Every row must be used. A CSV without `expect.` columns keeps its assertions in YAML, with each case named there.
   Do not define a CSV query parameter again in YAML `params`. Static parameters such as `f: json`
   remain in YAML. Ordinary Tavern requests remain supported.
 
@@ -53,5 +56,6 @@ These rules apply to service suites and their offline tests. Repository-wide gui
 ## Verifying
 
 Run `uv run pkm suites/<service>/<suite>/test_<endpoint>.tavern.yaml --base-url <url> --verbose`
-against the running service, and `uv run pytest tests -m "not integration"` for offline tests. A new assertion
+against the running service, `uv run pkm ... --dump` to see the assertions built from CSV rows without a service,
+and `uv run pytest tests -m "not integration"` for offline tests. A new assertion
 should be seen to fail once (for example by temporarily changing the expected value) before you trust it.

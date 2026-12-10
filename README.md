@@ -1,14 +1,14 @@
 # pkm
 This project provides a straightforward way to verify that deployed rest services are returning expected responses to specific requests.
 
-`pkm` runs [Tavern](https://tavern.readthedocs.io/) checks through pytest, with CSV request data and YAML response assertions.
+`pkm` runs [Tavern](https://tavern.readthedocs.io/) checks through pytest. Each CSV row holds one request and, optionally, the response values to expect; YAML covers anything the CSV cannot express.
 
 Use it for post-deployment checks, bug regressions, and API-contract checks in CI/CD.  Assertions always evaluate responses from the target service, not saved response files.
 
 ## Use Cases
 
 * Configuring the requests should be easy: e.g., for geoclient's /address endpoint, a csv file with 4 column headers: houseNumber, street, borough, zip are the HTTP GET query parameter names and each subsequent line are the value used for each parameter. In this example, missing values result in that query parameter being left off the query string.
-* Validating results should be similarly easy: e.g., use of a *.taven.yaml file to verify expected values that correspond to each request in the associated CSV request file mentioned in the previous bullet.
+* Validating results should be similarly easy: e.g., add `expect.<path>` columns to the same CSV row, holding the response values that request should produce. Anything the CSV cannot express goes in a `*.tavern.yaml` file.
 * The project needs to have a cli interface that is appropriate for use by automated ci/cd and command line calls.
 * The organization of files for request, response and python test assertions needs to support the use of this project to do post-deployment validation when a new version of the service is released or if a bug is fixed, or if a pull-request is made to a code base that relies on an integration test which demonstrates an API contract is not broken, etc.
 
@@ -37,13 +37,14 @@ uv run pkm suites/geoclient/shared/test_bbl.tavern.yaml --base-url "$PKM_BASE_UR
 `--config-dir` selects another configuration directory. `--global-cfg` loads additional Tavern
 configuration files, and `--var KEY=VALUE` supplies extra variables. Both are repeatable.
 `--base-url` and `--var` override environment configuration values.
-`-k` filters checks and `--verbose` increases output.
+`-k` filters checks, `--verbose` increases output, and `--dump` prints the requests and CSV assertions
+without calling the service.
 
 ## Service and release suites
 
 ```text
-src/pkm/                       reusable CLI and CSV request loader
-tests/                         offline tests of the CLI and CSV loader
+src/pkm/                       reusable CLI, CSV loader and expectation matcher
+tests/                         offline tests of the CLI, CSV loader and matcher
 suites/
   geoclient/
     common.yaml                shared configuration; no fixed deployment URL
@@ -51,6 +52,7 @@ suites/
       requests/
         address.csv
         bbl.csv
+        search.csv
       test_address.tavern.yaml
       test_bbl.tavern.yaml
       ...                      other endpoint checks
@@ -76,81 +78,136 @@ checks for incompatible releases.
 For another service, create `suites/<service>/shared/` and optional version directories
 using the same pattern. Geoclient checks are scoped to Geoclient only.
 
-## CSV requests and YAML assertions
+## CSV requests and expected responses
 
-Each CSV header is a GET query parameter name, except the reserved `case_id` column.
-Case IDs associate requests with YAML assertions independently of row order.
+One CSV file per endpoint in each suite (`requests/<endpoint>.csv`). Each row is one case.
+
+| Column | Meaning |
+|---|---|
+| `case_id` | Required and unique. Names the test and appears in JUnit reports. |
+| any other header, no prefix | GET query parameter. An empty or whitespace-only cell omits the parameter. |
+| `expect.<path>` | Expected value at a JSON path in the response. An empty cell is not checked. |
+| `where.<array path>[].<field path>` | Selects the array item whose field matches the cell (see below). An empty cell selects nothing. |
+| `expect_status` | Optional expected HTTP status. Without it the YAML `status_code` applies, or 200. |
 
 For example, `requests/address.csv`:
 
 ```csv
-case_id,houseNumber,street,borough,zip
-borough-name,314,w 100 st,manhattan,
-zip-code,314,w 100 st,,10025
+case_id,houseNumber,street,borough,zip,expect.address.geosupportReturnCode,expect.address.bbl,expect.address.firstStreetNameNormalized
+borough-name,314,w 100 st,manhattan,,00,1018887502,re:WEST\s+100 STREET
+zip-code,314,w 100 st,,10025,00,1018887502,re:WEST\s+100 STREET
 ```
 
-The first request omits `zip`; the second omits `borough`.
-Values remain strings, preserving leading zeros. Empty or whitespace-only cells omit the
-parameter entirely; other values are preserved and URL-encoded by the HTTP client.
-Use normal CSV quoting for values containing commas.
+The first request omits `zip`; the second omits `borough`. Request values stay strings, preserving
+leading zeros, and are URL-encoded by the HTTP client. Use normal CSV quoting for cells containing commas.
 
-In `test_address.tavern.yaml`, name the CSV file and case ID on the request:
+### Paths
+
+Paths start at the JSON root and use dots, for example `address.bbl`. `[n]` is a zero-based array index,
+for example `results[0].response.bbl`.
+
+### Cell values
+
+Expected values compare **exactly**: no trimming and no whitespace folding, because padding in
+Geosupport values (for example `"   7  "`) is significant. Spreadsheets and editors may strip
+leading and trailing spaces, so prefer a regex when the padding is not the point.
+
+| Cell | Meaning |
+|---|---|
+| `text` | Exact match |
+| `re:<regex>` | The whole value matches the regex, for example `re:0[01]` or `re:\s{3}7\s{2}` |
+| `*` | Any non-empty value |
+| `<empty>` | The value is empty, `null` or absent from the response |
+| `lit:<text>` | Exact match of the text after `lit:`, for example `lit:*` or `lit:re:x` |
+
+A non-empty expectation fails when the field is absent. Numbers and booleans compare by their JSON text,
+so `40.708546` and `true` work. Only a completely empty cell is skipped; a cell containing spaces is
+a literal. (A quoted empty cell, `""`, is also empty in CSV, which is why `<empty>` exists.)
+
+### Selecting array items
+
+An `expect.` path that passes through an array needs either an index, or a `where.` column that picks the
+item by value, so the check does not depend on the order of the array. `[]` marks the array in the `where.`
+header; the rest is a field path inside each item:
+
+```csv
+case_id,input,expect.status,where.results[].response.boroughCode1In,expect.results.response.firstBoroughName
+broadway-brooklyn,120 Broadway,OK,3,BROOKLYN
+```
+
+This reads: in `results`, find the item whose `response.boroughCode1In` is `3`, then check its
+`response.firstBoroughName`. Several `where.` columns on one array must all match. The selection must
+match exactly one item. A `where.` column that no `expect.` column uses is a configuration error.
+
+### YAML stub
+
+The Tavern file only names the endpoint. `!csv_cases` lists every case ID in the CSV, so adding a row
+needs no YAML change:
 
 ```yaml
 ---
-test_name: address borough-name
+test_name: GET /address {case_id}
 includes:
   - !include ../common.yaml
 marks:
   - integration
+  - parametrize:
+      key: case_id
+      vals: !csv_cases requests/address.csv
 stages:
-  - name: Geocode the address
+  - name: Geocode the address and compare the response with the CSV expectations
     request:
       url: "{base_url}/address"
       method: GET
       csv:
         file: requests/address.csv
-        case_id: borough-name
+        case_id: "{case_id}"
       params:
         f: json
     response:
-      status_code: 200
-      strict:
-        - json:off
-      json:
-        address:
-          geosupportReturnCode: "00"
-          bbl: "1018887502"
+      headers:
+        content-type: application/json
 ```
 
-Add another YAML document with `case_id: zip-code` and its own expected response.
-When several cases share assertions, use Tavern parametrization instead of duplicating them:
+Static parameters such as `f: json`, headers, and any other Tavern assertions stay in YAML and run
+together with the CSV expectations. Do not define a query parameter in both CSV and YAML, or a status
+code in both YAML and `expect_status`. CSV paths are relative to the Tavern file.
 
-```yaml
-test_name: address {case_id}
-marks:
-  - integration
-  - parametrize:
-      key: case_id
-      vals: [borough-name, zip-code]
+A CSV may also hold only request columns. Then each case ID is named in YAML (with `!csv_cases`
+or an explicit `parametrize` list) and its assertions are written there. Every CSV row must be used by
+some Tavern test.
+
+### Seeing what will be checked
+
+`--dump` prints the requests and CSV assertions that pkm builds, without calling the service
+(so no target URL is needed):
+
+```bash
+uv run pkm suites/geoclient/shared/test_search.tavern.yaml --dump
 ```
 
-In that request, use `case_id: "{case_id}"`. The existing Geoclient address check demonstrates
-this pattern. CSV paths are relative to the containing Tavern file, not the shell's directory.
-Keep one request CSV per endpoint in each suite, and map every row to YAML assertions.
-Extra CSV rows without assertions, unknown case IDs, duplicate IDs, malformed rows, missing
-files, and parameters defined in both CSV and YAML are explicit configuration errors.
-CSV-backed requests must use a URL without an embedded query string; put parameters in
-the CSV or the static YAML `params` mapping instead.
+```text
+[test_search.tavern.yaml::broadway-brooklyn]
+  GET {base_url}/search?f=json&input=120 Broadway
+  status_code == 200
+  status == "OK"
+  results[response.boroughCode1In=3].response.firstBoroughName == "BROOKLYN"
+```
 
-`request.csv` is a pkm extension loaded by its pytest plugin before Tavern validates the test.
-The extension supports GET query parameters. Ordinary Tavern requests, including other HTTP
-methods, remain supported without CSV. Address and BBL use CSV; the other migrated shared
-checks retain their existing inline Tavern requests.
+### Errors
 
-Assertions are written in YAML. For a regex that needs a variable, which `!re_*` tokens cannot
-interpolate, use Tavern's built-in `tavern.helpers:validate_regex` through `verify_response_with`.
-Offline tests in `tests/` cover only the CLI and CSV loader; the live checks exercise the suites.
+Unknown or unused case IDs, duplicate IDs, malformed rows, missing files, an invalid `expect.` or `where.`
+column, an invalid regex, a bad `expect_status`, and parameters defined in both CSV and YAML are explicit
+configuration errors that stop the run before any request is sent. CSV-backed requests must use a URL
+without an embedded query string and the GET method.
+
+`request.csv` and `!csv_cases` are pkm extensions loaded by its pytest plugin. Ordinary Tavern requests,
+including other HTTP methods, remain supported without CSV. Address, BBL and one search check use CSV
+expectations; the other shared checks keep their inline Tavern requests and assertions.
+
+For a regex that needs a variable, which `!re_*` tokens cannot interpolate, use Tavern's built-in
+`tavern.helpers:validate_regex` through `verify_response_with` in YAML.
+Offline tests in `tests/` cover only the CLI, CSV loader and matcher; the live checks exercise the suites.
 
 ## CI/CD and verification
 
@@ -165,7 +222,7 @@ deployment-check job accepts one or more space-separated suite paths (for exampl
 A service deployment pipeline can run the same CLI after making its deployment reachable.
 
 ```bash
-uv run pytest tests -m "not integration"   # CLI and CSV loader unit tests; no Geoclient needed
+uv run pytest tests -m "not integration"   # CLI, CSV loader and matcher unit tests; no Geoclient needed
 uv run pkm suites/geoclient/shared --base-url "$PKM_BASE_URL"  # live checks
 ```
 

@@ -33,11 +33,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         type(self).request_count += 1
         url = urlsplit(self.path)
-        payload = (
-            {"args": {key: values[0] for key, values in parse_qs(url.query).items()}}
-            if url.path == "/echo"
-            else {"status": type(self).status}
-        )
+        if url.path == "/echo":
+            payload = {"args": {key: values[0] for key, values in parse_qs(url.query).items()}}
+        elif url.path == "/nested":
+            payload = {"code": "00", "padded": "   7  ", "results": [{"borough": "1"}, {"borough": "3"}]}
+        else:
+            payload = {"status": type(self).status}
         body = json.dumps(payload).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -242,4 +243,93 @@ def test_invalid_csv_request_configuration_is_reported(
     result = run_cli(".", "-b", server, cwd=tmp_path)
     assert result.returncode == 4, result.stdout + result.stderr
     assert message in result.stderr
+    assert Handler.request_count == 0
+
+
+EXPECT_CHECK = """\
+test_name: nested {case_id}
+marks:
+  - parametrize:
+      key: case_id
+      vals: !csv_cases requests/nested.csv
+stages:
+  - name: Compare with CSV expectations
+    request:
+      url: "{base_url}/nested"
+      method: GET
+      csv:
+        file: requests/nested.csv
+        case_id: "{case_id}"
+"""
+
+EXPECT_CSV = (
+    "case_id,q,expect.code,expect.padded,expect.results[0].borough,"
+    "where.results[].borough,expect.results.borough,expect_status\n"
+    r"first,a,re:0[01],   7  ,1,,,200" "\n"
+    "second,,00,,,3,3,\n"
+)
+
+
+def write_expect_check(directory: Path, csv_text: str = EXPECT_CSV) -> None:
+    (directory / "requests").mkdir()
+    (directory / "requests" / "nested.csv").write_text(csv_text)
+    (directory / "test_nested.tavern.yaml").write_text(EXPECT_CHECK)
+
+
+def test_csv_expectations_create_one_check_per_row_and_assert(tmp_path: Path, server: str) -> None:
+    write_expect_check(tmp_path)
+    result = run_cli(".", "-b", server, "--junit-xml", "r.xml", cwd=tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    cases = ElementTree.parse(tmp_path / "r.xml").findall(".//testcase")
+    assert ["first", "second"] == [
+        prop.attrib["value"]
+        for case in cases
+        for prop in case.findall("properties/property[@name='case_id']")
+    ]
+
+
+@pytest.mark.parametrize(
+    "old, new, message",
+    [
+        ("00,,,3,3,", "01,,,3,3,", 'code: expected == "01" but was "00"'),
+        ("00,,,3,3,", "00,,,7,3,", "results had 0 items"),
+        (",200\n", ",404\n", "Status code was 200, expected 404"),
+    ],
+)
+def test_csv_expectation_mismatch_is_reported(
+    tmp_path: Path, server: str, old: str, new: str, message: str
+) -> None:
+    write_expect_check(tmp_path, EXPECT_CSV.replace(old, new))
+    result = run_cli(".", "-b", server, cwd=tmp_path)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert message in result.stdout
+
+
+@pytest.mark.parametrize(
+    "csv_text, message",
+    [
+        (EXPECT_CSV.replace("re:0[01]", "re:("), "invalid regex"),
+        (EXPECT_CSV.replace("expect.results[0].borough", "expect.results[0"), "invalid column"),
+        (EXPECT_CSV.replace("3,3,\n", "3,,\n"), "not used by any expect column"),
+        (EXPECT_CSV.replace(",200\n", ",ok\n"), "must be an HTTP status code"),
+    ],
+)
+def test_invalid_csv_expectations_fail_before_requests(
+    tmp_path: Path, server: str, csv_text: str, message: str
+) -> None:
+    write_expect_check(tmp_path, csv_text)
+    result = run_cli(".", "-b", server, cwd=tmp_path)
+    assert result.returncode == 4, result.stdout + result.stderr
+    assert message in result.stderr
+    assert Handler.request_count == 0
+
+
+def test_dump_prints_assertions_without_a_target_or_requests(tmp_path: Path, server: str) -> None:
+    write_expect_check(tmp_path)
+    result = run_cli(".", "--dump", cwd=tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "[test_nested.tavern.yaml::second]" in result.stdout
+    assert 'code == "00"' in result.stdout
+    assert "results[borough=3].borough == " in result.stdout
+    assert "status_code == 200" in result.stdout
     assert Handler.request_count == 0

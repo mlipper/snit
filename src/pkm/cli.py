@@ -55,6 +55,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Tavern global config file (shared variables, auth, etc.); repeatable",
     )
     parser.add_argument("--junit-xml", type=Path, help="Write a JUnit XML report (for CI)")
+    parser.add_argument(
+        "--dump",
+        action="store_true",
+        help="Print the requests and CSV assertions without calling the service",
+    )
     parser.add_argument("-k", dest="keyword", help="Only run tests matching this expression")
     parser.add_argument("--verbose", action="store_true", help="Verbose pytest output")
     return parser
@@ -97,7 +102,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     variables = parse_vars(args.base_url, args.var)
-    if not defines_base_url(variables, args.global_cfg):
+    if not args.dump and not defines_base_url(variables, args.global_cfg):
         print(
             "pkm: no target service; set --base-url, PKM_BASE_URL, or a config with variables.base_url",
             file=sys.stderr,
@@ -110,6 +115,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     pytest_args.append("-v" if args.verbose else "-q")
     if args.keyword:
         pytest_args += ["-k", args.keyword]
+    if args.dump:
+        pytest_args.append("--pkm-dump")
     if args.junit_xml:
         pytest_args.append(f"--junitxml={args.junit_xml}")
 
@@ -125,7 +132,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             cfgs.append(str(vars_cfg))
         for cfg in cfgs:
             pytest_args += ["--tavern-global-cfg", cfg]
-        return int(pytest.main(pytest_args))
+        status = int(pytest.main(pytest_args))
+    # Dumping deselects every check, which pytest reports as "no tests collected"
+    return 0 if args.dump and status == pytest.ExitCode.NO_TESTS_COLLECTED else status
 
 
 if __name__ == "__main__":

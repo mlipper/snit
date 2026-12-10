@@ -1,2 +1,2 @@
-case_id,borough,block,lot
-manhattan-block-67,manhattan,67,1
+case_id,borough,block,lot,expect.bbl.geosupportFunctionCode,expect.bbl.geosupportReturnCode,expect.bbl.bbl,expect.bbl.bblBoroughCode,expect.bbl.bblTaxBlock,expect.bbl.bblTaxLot,expect.bbl.buildingIdentificationNumber,expect.bbl.firstBoroughName
+manhattan-block-67,manhattan,67,1,BL,00,1000670001,1,00067,0001,1079043,MANHATTAN

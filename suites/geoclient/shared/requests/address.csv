@@ -1,6 +1,6 @@
-case_id,houseNumber,street,borough,zip
-borough-name,314,w 100 st,manhattan,
-mixed-case-borough,314,w 100 st,MaNhAtTaN,
-borough-number,314,w 100 st,1,
-zip-code,314,w 100 st,,10025
-invalid-street,99999,nonexistentstreetzz,manhattan,
+case_id,houseNumber,street,borough,zip,expect.address.geosupportFunctionCode,expect.address.geosupportReturnCode,expect.address.bbl,expect.address.firstBoroughName,expect.address.firstStreetNameNormalized,expect.address.zipCode,expect.address.message
+borough-name,314,w 100 st,manhattan,,1B,00,1018887502,MANHATTAN,re:WEST\s+100 STREET,10025,
+mixed-case-borough,314,w 100 st,MaNhAtTaN,,1B,00,1018887502,MANHATTAN,re:WEST\s+100 STREET,10025,
+borough-number,314,w 100 st,1,,1B,00,1018887502,MANHATTAN,re:WEST\s+100 STREET,10025,
+zip-code,314,w 100 st,,10025,1B,00,1018887502,MANHATTAN,re:WEST\s+100 STREET,10025,
+invalid-street,99999,nonexistentstreetzz,manhattan,,1B,re:(?!0[01]$).+,,,,,*

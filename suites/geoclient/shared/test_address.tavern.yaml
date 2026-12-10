@@ -1,5 +1,5 @@
 ---
-test_name: GET /address geocodes {case_id}
+test_name: GET /address {case_id}
 
 includes:
   - !include ../common.yaml
@@ -8,14 +8,10 @@ marks:
   - integration
   - parametrize:
       key: case_id
-      vals:
-        - borough-name
-        - mixed-case-borough
-        - borough-number
-        - zip-code
+      vals: !csv_cases requests/address.csv
 
 stages:
-  - name: Geocode 314 W 100 St
+  - name: Geocode the address and compare the response with the CSV expectations
     request:
       url: "{base_url}/address"
       method: GET
@@ -25,46 +21,7 @@ stages:
       params:
         f: json
     response:
-      status_code: 200
       headers:
         content-type: application/json
-      strict:
-        - json:off
-      json:
-        address:
-          geosupportFunctionCode: "1B"
-          geosupportReturnCode: "00"
-          bbl: "1018887502"
-          firstBoroughName: MANHATTAN
-          firstStreetNameNormalized: !re_fullmatch 'WEST\s+100 STREET'
-          zipCode: "10025"
-
----
-test_name: GET /address reports a Geosupport failure with HTTP 200
-
-includes:
-  - !include ../common.yaml
-
-marks:
-  - integration
-
-stages:
-  - name: Geocode an address on an unrecognized street
-    request:
-      url: "{base_url}/address"
-      method: GET
-      csv:
-        file: requests/address.csv
-        case_id: invalid-street
-      params:
-        f: json
-    response:
-      status_code: 200
-      strict:
-        - json:off
-      json:
-        address:
-          geosupportFunctionCode: "1B"
-          # Anything other than 00 or 01
-          geosupportReturnCode: !re_fullmatch '(?!0[01]$).+'
-          message: !anystr
+      # Geoclient returns HTTP 200 even when Geosupport rejects the input (see the invalid-street
+      # row, whose return code must not be 00 or 01).

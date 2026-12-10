@@ -352,3 +352,29 @@ stages:
         policy:
           - name: !anystr
             description: !anystr
+
+---
+test_name: GET /search {case_id}
+
+includes:
+  - !include ../common.yaml
+
+marks:
+  - integration
+  - parametrize:
+      key: case_id
+      vals: !csv_cases requests/search.csv
+
+stages:
+  - name: Search and compare the response with the CSV expectations
+    request:
+      url: "{base_url}/search"
+      method: GET
+      csv:
+        file: requests/search.csv
+        case_id: "{case_id}"
+      params:
+        f: json
+    response:
+      headers:
+        content-type: application/json

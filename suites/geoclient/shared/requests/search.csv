@@ -1,0 +1,3 @@
+case_id,input,expect.status,expect.results[0].status,expect.results[0].response.geosupportReturnCode,expect.results[0].response.bbl,expect.results[0].response.censusTract2020,expect.results[0].response.message,where.results[].response.boroughCode1In,expect.results.response.firstBoroughName
+broadway-manhattan,120 Broadway,OK,POSSIBLE_MATCH,00,1000477501,   7  ,<empty>,,
+broadway-brooklyn,120 Broadway,OK,,,,,,3,BROOKLYN
