@@ -21,7 +21,16 @@ def split_row(
 ) -> tuple[dict[str, str], dict[str, str], dict[str, str], str]:
     """Split a CSV row into query parameters, expectations, where selectors and expected status.
 
-    Expectation and selector cells are kept as written; only empty cells are blank.
+    Columns starting with "expect." become expectations, columns starting with "where." become
+    selectors, the "expect_status" column becomes the expected HTTP status code, and all other
+    columns become query parameters.
+
+    Args:
+        row: Dictionary representing one CSV row (column name -> cell value).
+
+    Returns:
+        Tuple of (query_params, expectations, where_selectors, expected_status_code).
+        Blank cells are omitted from expectations and selectors; only non-empty values are included.
     """
     params = {
         key: value
@@ -42,6 +51,14 @@ def split_row(
 
 
 def validate_row(row: dict[str, str]) -> None:
+    """Validate a CSV row for correct expectations and status code format.
+
+    Args:
+        row: Dictionary representing one CSV row.
+
+    Raises:
+        ValueError: If the status code is not a valid HTTP status (100-599) or if expectations/selectors are malformed.
+    """
     _, expect, where, status = split_row(row)
     if status and not (status.isascii() and status.isdigit() and 100 <= int(status) <= 599):
         raise ValueError(f"{STATUS_COLUMN} must be an HTTP status code, not {status!r}")
@@ -49,6 +66,20 @@ def validate_row(row: dict[str, str]) -> None:
 
 
 def read_requests(path: Path) -> dict[str, dict[str, str]]:
+    """Read a CSV file of test cases into a dictionary keyed by case_id.
+
+    The CSV must have headers including "case_id" and must be valid per CSV validation rules.
+    Each row is validated for correct expectations and status codes.
+
+    Args:
+        path: Path to the CSV file (assumed UTF-8 with optional BOM).
+
+    Returns:
+        Dictionary mapping case_id to row data (all columns except case_id).
+
+    Raises:
+        pytest.UsageError: If the CSV is malformed, missing, or contains invalid data.
+    """
     try:
         with path.open(encoding="utf-8-sig", newline="") as stream:
             reader = csv.reader(stream, strict=True)
@@ -89,7 +120,19 @@ _load_errors: list[pytest.UsageError] = []
 
 
 def _construct_case_ids(loader: IncludeLoader, node: yaml.Node) -> list[str]:
-    """`!csv_cases <file>` lists the case IDs of a CSV so parametrize needs no hand-kept list."""
+    """YAML constructor for the !csv_cases tag that extracts case IDs from a CSV file.
+
+    Allows Tavern's parametrize directive to reference case IDs from a CSV without manual
+    duplication: `vals: !csv_cases requests/<endpoint>.csv` will list all case_id values.
+
+    Args:
+        loader: The YAML loader (provides context for relative paths).
+        node: The YAML node containing the CSV file path.
+
+    Returns:
+        List of case_id strings from the CSV file (empty list if the file fails to load,
+        with the error recorded for pytest_collection_modifyitems to report).
+    """
     path = Path(loader._root) / str(loader.construct_scalar(node))
     try:
         return list(read_requests(path.resolve()))
@@ -103,6 +146,11 @@ yaml.add_constructor("!csv_cases", _construct_case_ids, Loader=IncludeLoader)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
+    """Register the --snit-dump command-line option with pytest.
+
+    Args:
+        parser: The pytest Parser instance to add options to.
+    """
     parser.getgroup("snit").addoption(
         "--snit-dump",
         action="store_true",
@@ -111,7 +159,17 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def _escape(value):
-    """Tavern formats string values; double the braces so CSV text stays literal."""
+    """Escape braces in CSV values to prevent Tavern variable interpolation.
+
+    Doubles braces ('{' -> '{{', '}' -> '}}') so that literal CSV text is not interpreted
+    as Tavern format strings. Recursively processes dictionaries.
+
+    Args:
+        value: A string value or dict to escape (or any other type, returned as-is).
+
+    Returns:
+        The value with braces escaped (string values) or recursively escaped (dicts).
+    """
     if isinstance(value, dict):
         return {key: _escape(item) for key, item in value.items()}
     return value.replace("{", "{{").replace("}", "}}")
@@ -119,6 +177,24 @@ def _escape(value):
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Pytest hook that processes CSV request/expectation data into Tavern test items.
+
+    For each Tavern test stage with a CSV request, this hook:
+    1. Loads the CSV file and retrieves the case_id row
+    2. Extracts query parameters, expectations, and status code from the row
+    3. Merges CSV query parameters with any YAML parameters
+    4. Adds CSV expectations as verify_response_with functions
+    5. Tracks which CSV cases are used (errors if any are unused)
+    6. Optionally dumps test assertions with --snit-dump
+
+    Args:
+        config: The pytest Config instance.
+        items: The list of pytest Items (Tavern test items and others).
+
+    Raises:
+        pytest.UsageError: If CSV data is invalid, case_id not found, parameter conflicts exist,
+                           or CSV cases are unused.
+    """
     if _load_errors:
         error = _load_errors[0]
         _load_errors.clear()

@@ -12,6 +12,11 @@ import yaml
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser for the snit CLI.
+
+    Returns:
+        An ArgumentParser configured with all snit command-line options.
+    """
     parser = argparse.ArgumentParser(
         prog="snit",
         description="Verify deployed REST endpoints with CSV-driven Tavern checks.",
@@ -66,6 +71,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def parse_vars(base_url: str | None, pairs: Sequence[str]) -> dict[str, str]:
+    """Parse base URL and KEY=VALUE variable pairs into a dictionary.
+
+    Args:
+        base_url: The base URL for the service (stripped of trailing slash).
+        pairs: Sequence of "KEY=VALUE" strings.
+
+    Returns:
+        Dictionary mapping variable names to values.
+
+    Raises:
+        SystemExit: If any pair is malformed (not "KEY=VALUE" or empty key).
+    """
     variables: dict[str, str] = {}
     if base_url:
         variables["base_url"] = base_url.rstrip("/")
@@ -78,6 +95,15 @@ def parse_vars(base_url: str | None, pairs: Sequence[str]) -> dict[str, str]:
 
 
 def defines_base_url(variables: dict[str, str], configs: Sequence[Path]) -> bool:
+    """Check if base_url is defined in variables or any Tavern global config file.
+
+    Args:
+        variables: Dictionary of parsed variables (may contain "base_url").
+        configs: Sequence of Tavern global config file paths to check.
+
+    Returns:
+        True if base_url is defined in variables or in a config's variables section.
+    """
     if "base_url" in variables:
         return True
     for config in configs:
@@ -91,6 +117,17 @@ def defines_base_url(variables: dict[str, str], configs: Sequence[Path]) -> bool
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Main entry point for the snit CLI runner.
+
+    Parses arguments, validates configuration, builds pytest arguments, and executes Tavern tests
+    with CSV-driven expectations and variables.
+
+    Args:
+        argv: Command-line arguments (default: None uses sys.argv).
+
+    Returns:
+        Exit code (0 for success, 2 for configuration error, pytest exit code otherwise).
+    """
     args = build_parser().parse_args(argv)
 
     if args.env:
