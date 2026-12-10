@@ -12,3 +12,6 @@ wheels/
 # Test artifacts
 .pytest_cache/
 report.xml
+
+# Local, uncommitted files
+.local/
