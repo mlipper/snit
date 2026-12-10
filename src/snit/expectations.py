@@ -35,7 +35,7 @@ class Matcher:
             case "empty":
                 return not actual
             case "regex":
-                return actual is not None and self.pattern.fullmatch(actual) is not None
+                return actual is not None and self.pattern is not None and self.pattern.fullmatch(actual) is not None
             case _:
                 return actual == self.text
 
@@ -151,9 +151,11 @@ def lookup(document: Any, path: Path, selectors: Sequence[Selector]) -> Any:
         if isinstance(segment, int):
             if not isinstance(current, list) or segment >= len(current):
                 return MISSING
-        elif not isinstance(current, dict) or segment not in current:
-            return MISSING
-        current = current[segment]
+            current = current[segment]
+        else:
+            if not isinstance(current, dict) or segment not in current:
+                return MISSING
+            current = current[segment]
         following = path[position + 1] if position + 1 < len(path) else None
         if isinstance(current, list) and isinstance(following, str):
             current = _select(current, path[: position + 1], selectors)
