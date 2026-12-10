@@ -9,7 +9,7 @@ from xml.etree import ElementTree
 
 import pytest
 
-from pkm.cli import parse_vars
+from snit.cli import parse_vars
 
 CHECK = """\
 test_name: version
@@ -61,7 +61,7 @@ def server():
 
 def run_cli(*args, cwd):
     return subprocess.run(
-        [sys.executable, "-m", "pkm.cli", *args],
+        [sys.executable, "-m", "snit.cli", *args],
         cwd=cwd,
         capture_output=True,
         text=True,
@@ -109,7 +109,7 @@ def test_missing_path_returns_2(tmp_path):
 
 
 def test_missing_base_url_returns_2_before_running(tmp_path, server, monkeypatch):
-    monkeypatch.delenv("PKM_BASE_URL", raising=False)
+    monkeypatch.delenv("SNIT_BASE_URL", raising=False)
     (tmp_path / "test_version.tavern.yaml").write_text(CHECK)
     result = run_cli(".", cwd=tmp_path)
     assert result.returncode == 2

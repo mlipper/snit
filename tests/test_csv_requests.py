@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from pkm.csv_requests import read_requests
+from snit.csv_requests import read_requests
 
 
 @pytest.mark.parametrize(

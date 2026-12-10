@@ -13,7 +13,7 @@ import yaml
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="pkm",
+        prog="snit",
         description="Verify deployed REST endpoints with CSV-driven Tavern checks.",
     )
     parser.add_argument(
@@ -25,8 +25,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-b",
         "--base-url",
-        default=os.environ.get("PKM_BASE_URL"),
-        help="Exposed to tests as {base_url} (env: PKM_BASE_URL)",
+        default=os.environ.get("SNIT_BASE_URL"),
+        help="Exposed to tests as {base_url} (env: SNIT_BASE_URL)",
     )
     parser.add_argument(
         "--var",
@@ -72,7 +72,7 @@ def parse_vars(base_url: str | None, pairs: Sequence[str]) -> dict[str, str]:
     for pair in pairs:
         key, sep, value = pair.partition("=")
         if not sep or not key:
-            raise SystemExit(f"pkm: invalid --var {pair!r}, expected KEY=VALUE")
+            raise SystemExit(f"snit: invalid --var {pair!r}, expected KEY=VALUE")
         variables[key] = value
     return variables
 
@@ -98,25 +98,25 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     missing = [str(p) for p in [*args.paths, *args.global_cfg] if not p.exists()]
     if missing:
-        print(f"pkm: not found: {', '.join(missing)}", file=sys.stderr)
+        print(f"snit: not found: {', '.join(missing)}", file=sys.stderr)
         return 2
 
     variables = parse_vars(args.base_url, args.var)
     if not args.dump and not defines_base_url(variables, args.global_cfg):
         print(
-            "pkm: no target service; set --base-url, PKM_BASE_URL, or a config with variables.base_url",
+            "snit: no target service; set --base-url, SNIT_BASE_URL, or a config with variables.base_url",
             file=sys.stderr,
         )
         return 2
     pytest_args = [str(p) for p in args.paths]
     pytest_args += ["-p", "no:cacheprovider", "--tb=short", "-o", "python_files=test_*.tavern.yaml"]
-    # The pkm package is imported by this CLI before pytest registers the plugin; it has no asserts to rewrite
+    # The snit package is imported by this CLI before pytest registers the plugin; it has no asserts to rewrite
     pytest_args += ["-W", "ignore::pytest.PytestAssertRewriteWarning"]
     pytest_args.append("-v" if args.verbose else "-q")
     if args.keyword:
         pytest_args += ["-k", args.keyword]
     if args.dump:
-        pytest_args.append("--pkm-dump")
+        pytest_args.append("--snit-dump")
     if args.junit_xml:
         pytest_args.append(f"--junitxml={args.junit_xml}")
 
@@ -126,7 +126,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             vars_cfg = Path(tmp) / "vars.tavern.yaml"
             vars_cfg.write_text(
                 yaml.safe_dump(
-                    {"name": "pkm variables", "variables": variables}
+                    {"name": "snit variables", "variables": variables}
                 )
             )
             cfgs.append(str(vars_cfg))

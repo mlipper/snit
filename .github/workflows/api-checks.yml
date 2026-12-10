@@ -36,10 +36,10 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # $SUITES is intentionally unquoted so that several suite paths are passed as separate arguments
-      - run: uv run --frozen pkm $SUITES --base-url "$PKM_BASE_URL" --junit-xml report.xml
+      - run: uv run --frozen snit $SUITES --base-url "$SNIT_BASE_URL" --junit-xml report.xml
         env:
           SUITES: ${{ inputs.suites }}
-          PKM_BASE_URL: ${{ inputs.base_url }}
+          SNIT_BASE_URL: ${{ inputs.base_url }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:

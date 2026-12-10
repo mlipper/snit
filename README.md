@@ -1,7 +1,7 @@
-# pkm
+# snit
 This project provides a straightforward way to verify that deployed rest services are returning expected responses to specific requests.
 
-`pkm` runs [Tavern](https://tavern.readthedocs.io/) checks through pytest. Each CSV row holds one request and, optionally, the response values to expect; YAML covers anything the CSV cannot express.
+`snit` runs [Tavern](https://tavern.readthedocs.io/) checks through pytest. Each CSV row holds one request and, optionally, the response values to expect; YAML covers anything the CSV cannot express.
 
 Use it for post-deployment checks, bug regressions, and API-contract checks in CI/CD.  Assertions always evaluate responses from the target service, not saved response files.
 
@@ -19,18 +19,18 @@ Run these commands from the repository root:
 
 ```bash
 uv sync
-uv run pkm --help
-uv run pkm suites/geoclient/shared \
+uv run snit --help
+uv run snit suites/geoclient/shared \
   --base-url http://localhost:9090/geoclient/v2 \
   --junit-xml report.xml
 ```
 
-The service must already be running. Supply its URL with `--base-url`, `PKM_BASE_URL`,
+The service must already be running. Supply its URL with `--base-url`, `SNIT_BASE_URL`,
 or an environment configuration:
 
 ```bash
-uv run pkm suites/geoclient/shared --env staging
-uv run pkm suites/geoclient/shared/test_bbl.tavern.yaml --base-url "$PKM_BASE_URL"
+uv run snit suites/geoclient/shared --env staging
+uv run snit suites/geoclient/shared/test_bbl.tavern.yaml --base-url "$SNIT_BASE_URL"
 ```
 
 `--env staging` loads `configs/staging.yaml`; the example configurations use placeholder URLs.
@@ -43,7 +43,7 @@ without calling the service.
 ## Service and release suites
 
 ```text
-src/pkm/                       reusable CLI, CSV loader and expectation matcher
+src/snit/                      reusable CLI, CSV loader and expectation matcher
 tests/                         offline tests of the CLI, CSV loader and matcher
 suites/
   geoclient/
@@ -67,8 +67,8 @@ release-specific checks or bug regressions; they do not replace the shared check
 Select the relevant directories explicitly:
 
 ```bash
-uv run pkm suites/geoclient/shared suites/geoclient/v2.0.4 \
-  --base-url "$PKM_BASE_URL" --junit-xml report.xml
+uv run snit suites/geoclient/shared suites/geoclient/v2.0.4 \
+  --base-url "$SNIT_BASE_URL" --junit-xml report.xml
 ```
 
 The `v2.0.4` version check intentionally requires that exact release. Do not include it when
@@ -179,11 +179,11 @@ some Tavern test.
 
 ### Seeing what will be checked
 
-`--dump` prints the requests and CSV assertions that pkm builds, without calling the service
+`--dump` prints the requests and CSV assertions that snit builds, without calling the service
 (so no target URL is needed):
 
 ```bash
-uv run pkm suites/geoclient/shared/test_search.tavern.yaml --dump
+uv run snit suites/geoclient/shared/test_search.tavern.yaml --dump
 ```
 
 ```text
@@ -201,7 +201,7 @@ column, an invalid regex, a bad `expect_status`, and parameters defined in both 
 configuration errors that stop the run before any request is sent. CSV-backed requests must use a URL
 without an embedded query string and the GET method.
 
-`request.csv` and `!csv_cases` are pkm extensions loaded by its pytest plugin. Ordinary Tavern requests,
+`request.csv` and `!csv_cases` are snit extensions loaded by its pytest plugin. Ordinary Tavern requests,
 including other HTTP methods, remain supported without CSV. Address, BBL and one search check use CSV
 expectations; the other shared checks keep their inline Tavern requests and assertions.
 
@@ -211,7 +211,7 @@ Offline tests in `tests/` cover only the CLI, CSV loader and matcher; the live c
 
 ## CI/CD and verification
 
-`pkm` returns pytest's exit status: `0` means all selected checks passed, `1` means assertion
+`snit` returns pytest's exit status: `0` means all selected checks passed, `1` means assertion
 failures, and `4` means a pytest/CSV configuration error. Other pytest statuses are preserved;
 missing CLI paths or a missing `base_url` return `2`. No collected checks returns `5`, not success.
 `--dump` returns `0` after printing and sends no requests.
@@ -224,7 +224,7 @@ A service deployment pipeline can run the same CLI after making its deployment r
 
 ```bash
 uv run pytest tests -m "not integration"   # CLI, CSV loader and matcher unit tests; no Geoclient needed
-uv run pkm suites/geoclient/shared --base-url "$PKM_BASE_URL"  # live checks
+uv run snit suites/geoclient/shared --base-url "$SNIT_BASE_URL"  # live checks
 ```
 
 Direct pytest invocation also supports CSV checks because the plugin is registered on install:

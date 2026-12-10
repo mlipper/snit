@@ -1,6 +1,6 @@
 import pytest
 
-from pkm.expectations import build_checks, check_response
+from snit.expectations import build_checks, check_response
 
 DOCUMENT = {
     "status": "OK",

@@ -8,12 +8,12 @@ import yaml
 from tavern._core.loader import IncludeLoader
 from tavern._core.pytest.item import YamlItem
 
-from pkm.expectations import build_checks, describe_check, validate_column
+from snit.expectations import build_checks, describe_check, validate_column
 
 EXPECT_PREFIX = "expect."
 WHERE_PREFIX = "where."
 STATUS_COLUMN = "expect_status"
-VERIFY_FUNCTION = "pkm.expectations:verify_response"
+VERIFY_FUNCTION = "snit.expectations:verify_response"
 
 
 def split_row(
@@ -82,7 +82,7 @@ def read_requests(path: Path) -> dict[str, dict[str, str]]:
                 raise ValueError("CSV contains no request cases")
             return cases
     except (OSError, UnicodeError, csv.Error, ValueError) as error:
-        raise pytest.UsageError(f"pkm: {path}: {error}") from error
+        raise pytest.UsageError(f"snit: {path}: {error}") from error
 
 
 _load_errors: list[pytest.UsageError] = []
@@ -103,10 +103,10 @@ yaml.add_constructor("!csv_cases", _construct_case_ids, Loader=IncludeLoader)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    parser.getgroup("pkm").addoption(
-        "--pkm-dump",
+    parser.getgroup("snit").addoption(
+        "--snit-dump",
         action="store_true",
-        help="print the requests and CSV assertions pkm builds, without calling the service",
+        help="print the requests and CSV assertions snit builds, without calling the service",
     )
 
 
@@ -134,7 +134,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             if "csv" not in request:
                 continue
             source = request.pop("csv")
-            context = f"pkm: {item.nodeid}"
+            context = f"snit: {item.nodeid}"
             if (
                 not isinstance(source, dict)
                 or set(source) != {"file", "case_id"}
@@ -193,7 +193,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
                     ]
             used.setdefault(path, set()).add(case_id)
             item.user_properties.append(("case_id", case_id))
-            if config.getoption("pkm_dump"):
+            if config.getoption("snit_dump"):
                 dump.append(f"[{item.path.name}::{case_id}]")
                 dump.append(
                     f"  GET {url}?" + "&".join(f"{key}={value}" for key, value in all_params.items())
@@ -204,9 +204,9 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         unmatched = cases.keys() - used[path]
         if unmatched:
             raise pytest.UsageError(
-                f"pkm: {path}: CSV cases without YAML assertions: {sorted(unmatched)}"
+                f"snit: {path}: CSV cases without YAML assertions: {sorted(unmatched)}"
             )
-    if config.getoption("pkm_dump"):
+    if config.getoption("snit_dump"):
         writer = config.pluginmanager.get_plugin("terminalreporter")
         for line in dump:
             writer.write_line(line)

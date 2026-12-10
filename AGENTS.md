@@ -5,16 +5,16 @@ Keep this file short and factual; update it when commands or conventions change.
 
 ## What this project is
 
-`pkm` verifies deployed REST API contracts with CSV request and expected-response data, plus Tavern YAML for anything the CSV cannot express. It is a reusable CI/CD and command-line runner; Geoclient is one service
+`snit` verifies deployed REST API contracts with CSV request and expected-response data, plus Tavern YAML for anything the CSV cannot express. It is a reusable CI/CD and command-line runner; Geoclient is one service
 suite, not the runner's core. Assertions use live responses only. See [README.md](README.md).
 
 ## Layout
 
 | Path | Purpose |
 |---|---|
-| `src/pkm/cli.py` | The `pkm` CLI: builds pytest arguments, writes a temporary Tavern global config for `{base_url}` and `--var` values, then calls `pytest.main()` |
-| `src/pkm/csv_requests.py` | Registered pytest plugin: resolves CSV case IDs into GET query parameters and `expect.`/`where.` expectations before Tavern validates tests; registers the `!csv_cases` YAML tag and `--pkm-dump` |
-| `src/pkm/expectations.py` | Expectation paths, matchers (`re:`, `*`, `<empty>`, `lit:`), `where` selection, and the `verify_response` function the plugin adds to each CSV case |
+| `src/snit/cli.py` | The `snit` CLI: builds pytest arguments, writes a temporary Tavern global config for `{base_url}` and `--var` values, then calls `pytest.main()` |
+| `src/snit/csv_requests.py` | Registered pytest plugin: resolves CSV case IDs into GET query parameters and `expect.`/`where.` expectations before Tavern validates tests; registers the `!csv_cases` YAML tag and `--snit-dump` |
+| `src/snit/expectations.py` | Expectation paths, matchers (`re:`, `*`, `<empty>`, `lit:`), `where` selection, and the `verify_response` function the plugin adds to each CSV case |
 | `suites/<service>/shared/` | Reusable contract checks: `test_<endpoint>.tavern.yaml` and optional `requests/<endpoint>.csv` |
 | `suites/<service>/v<version>/` | Additive release-specific checks and bug regressions |
 | `tests/test_cli.py` | Unit tests for the CLI, run against a local stub HTTP server (no external services) |
@@ -22,7 +22,7 @@ suite, not the runner's core. Assertions use live responses only. See [README.md
 | `tests/` | Offline tests of the CLI, CSV loader and matcher, using inline data or local stubs |
 | `suites/geoclient/common.yaml` | Shared Tavern config; deployment URLs come from the CLI or global config |
 | `suites/geoclient/reference/` | Geoclient's endpoint and parameter contract (`openapi.yml`), historical captures and curl commands; not test inputs |
-| `configs/` | Example per-environment global configs for the `pkm` CLI |
+| `configs/` | Example per-environment global configs for the `snit` CLI |
 
 ## Commands
 
@@ -31,15 +31,15 @@ Python 3.14 and [uv](https://docs.astral.sh/uv/) are required. Use `uv run`; do 
 ```bash
 uv sync                                          # install dependencies
 uv run pytest tests -m "not integration"         # offline tests only (what CI runs)
-uv run pkm suites/geoclient/shared -b http://localhost:9090/geoclient/v2
-uv run pkm suites/geoclient/shared suites/geoclient/v2.0.4 -b http://localhost:9090/geoclient/v2
-uv run pkm suites/geoclient/shared/test_search.tavern.yaml -b http://localhost:9090/geoclient/v2
-uv run pkm suites/geoclient/shared --dump        # print requests and CSV assertions; no service needed
-uv run pkm --help                                # the CLI
+uv run snit suites/geoclient/shared -b http://localhost:9090/geoclient/v2
+uv run snit suites/geoclient/shared suites/geoclient/v2.0.4 -b http://localhost:9090/geoclient/v2
+uv run snit suites/geoclient/shared/test_search.tavern.yaml -b http://localhost:9090/geoclient/v2
+uv run snit suites/geoclient/shared --dump        # print requests and CSV assertions; no service needed
+uv run snit --help                                # the CLI
 ```
 
-Live checks require an explicit target via `--base-url`, `PKM_BASE_URL`, or a global config
-(`pkm` exits with status 2 if none defines `base_url`).
+Live checks require an explicit target via `--base-url`, `SNIT_BASE_URL`, or a global config
+(`snit` exits with status 2 if none defines `base_url`).
 For local Geoclient, use `http://localhost:9090/geoclient/v2`.
 If that service is not running, run only the offline tests and say so rather than reporting failures
 or skipping verification silently.
@@ -80,7 +80,7 @@ or skipping verification silently.
   Pytest collects `*.tavern.yaml` itself, so never call
   `tavern.core.run` from Python tests (every test would run twice).
 - Python code: type-annotate new functions, keep modules small, and follow the existing style in
-  `src/pkm/cli.py` (standard library first, `from __future__` imports not needed on 3.14).
+  `src/snit/cli.py` (standard library first, `from __future__` imports not needed on 3.14).
 - Add tests only for behavior you introduce or change; prefer extending existing files.
 - Do not commit secrets, API keys or internal hostnames. Environment configs in `configs/` must use
   placeholder or public URLs only.
@@ -117,7 +117,7 @@ Observed against Geoclient 2.0.4; re-check them if the service version changes.
 
 1. Run `uv run pytest tests -m "not integration"` and fix failures.
 2. If you changed a Tavern file or the service contract and Geoclient is reachable, run the relevant
-   suites with `uv run pkm ... --base-url ...` as well.
+   suites with `uv run snit ... --base-url ...` as well.
 3. Update `AGENTS.md` and the relevant instructions file if you changed a command, path or convention.
 
 ## TODO

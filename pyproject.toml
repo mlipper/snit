@@ -1,5 +1,5 @@
 [project]
-name = "pkm"
+name = "snit"
 version = "0.1.0"
 description = "CSV-driven Tavern checks for deployed REST API contracts"
 readme = "README.md"
@@ -13,10 +13,10 @@ dependencies = [
 ]
 
 [project.scripts]
-pkm = "pkm:main"
+snit = "snit:main"
 
 [project.entry-points.pytest11]
-pkm_csv_requests = "pkm.csv_requests"
+snit_csv_requests = "snit.csv_requests"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]

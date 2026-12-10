@@ -202,7 +202,7 @@ wheels = [
 ]
 
 [[package]]
-name = "pkm"
+name = "snit"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

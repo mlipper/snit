@@ -56,7 +56,7 @@ These rules apply to service suites and their offline tests. Repository-wide gui
 
 ## Verifying
 
-Run `uv run pkm suites/<service>/<suite>/test_<endpoint>.tavern.yaml --base-url <url> --verbose`
-against the running service, `uv run pkm ... --dump` to see the assertions built from CSV rows without a service,
+Run `uv run snit suites/<service>/<suite>/test_<endpoint>.tavern.yaml --base-url <url> --verbose`
+against the running service, `uv run snit ... --dump` to see the assertions built from CSV rows without a service,
 and `uv run pytest tests -m "not integration"` for offline tests. A new assertion
 should be seen to fail once (for example by temporarily changing the expected value) before you trust it.
