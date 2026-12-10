@@ -46,10 +46,11 @@ These rules apply to service suites and their offline tests. Repository-wide gui
   its `expression` is interpolated.
 - Use `marks: - parametrize:` to cover several inputs with one test, and put the parameters in
   `test_name` so failures are readable. Embed query strings in `url` when the parameter set varies.
-- Compare Geosupport return codes with `!re_fullmatch '0[01]'` (success or success with warnings).
+- Compare Geosupport return codes with `!re_fullmatch '0[01]'` in YAML or `re:0[01]` in a CSV cell
+  (success or success with warnings).
   Geoclient returns HTTP 200 even when Geosupport rejects the input, so assert the return code too.
 - Do not assert on `id`, the `request` text or other per-call values, and match padded street names with
-  `\s+`.
+  `\s+` (CSV expectation cells compare exactly, so use `re:`).
 - Quote expected Geoclient values in YAML (`"00"`, `"1"`) so they compare as strings. Coordinate and
   value-type validation is out of scope.
 

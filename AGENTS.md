@@ -69,8 +69,9 @@ or skipping verification silently.
 - Geoclient response values are strings, so quote expected values in YAML (`"00"`, not `0`); CSV cells
   need no quoting. Exceptions exist (`latitude`/`longitude` are JSON numbers); the CSV matcher compares
   the JSON text. Coordinate and value-type validation is out of scope for this project.
-- Do not assert on volatile values (`id`, `request` text, timestamps, file dates) or on whitespace in
-  Geosupport values, which is significant and padded.
+- Do not assert on volatile values (`id`, `request` text, timestamps, file dates). Whitespace in Geosupport
+  values is significant and padded, and CSV expectations compare exactly, so use `re:` with `\s+` unless the
+  exact padding is the point.
 - One Tavern file per endpoint per suite. Prefer pure YAML assertions. When a check needs a variable
   inside a regex, use Tavern's built-in `tavern.helpers:validate_regex` (see below); add a Python
   validator only when neither can express it. A validator is referenced as
@@ -94,7 +95,8 @@ Observed against Geoclient 2.0.4; re-check them if the service version changes.
 - A missing `houseNumber` on `/address` returns 200 with return code `13`, not 400. Other missing
   required parameters return 400 with an RFC 9457 body (`status`, `title`, `detail`, `instance`).
 - Borough names are truncated by Geosupport (`STATEN IS`); assert `boroughCode1In` (`"1"`-`"5"`) instead.
-- Padded street names (`WEST  100 STREET`) need `!re_fullmatch 'WEST\s+100 STREET'`.
+- Padded street names (`WEST  100 STREET`) need `!re_fullmatch 'WEST\s+100 STREET'` in YAML or
+  `re:WEST\s+100 STREET` in a CSV cell.
 - BBL and BIN results have no `latitude`/`longitude`, only the `*InternalLabel` variants.
 - `/streetcode/b5sc` wraps its result in `response`; the other endpoints use their own name
   (`address`, `bbl`, `streetcode`, ...). `/search` returns `results[]` and, on request, `parseTree`/`policy`.
@@ -105,6 +107,10 @@ Observed against Geoclient 2.0.4; re-check them if the service version changes.
   `"{saved}"` in a second stage (see `test_version.tavern.yaml`).
 - The CLI loads `configs/` with `--env`; direct pytest needs `--tavern-global-cfg`.
   Shared suite includes must not override deployment URLs.
+- The CSV plugin depends on Tavern 3.7.2 internals: it edits `YamlItem.spec` in
+  `pytest_collection_modifyitems` and registers `!csv_cases` on Tavern's `IncludeLoader`. Re-run the offline
+  tests and `--dump` after upgrading Tavern. `--dump` deselects every item, so pytest itself reports
+  "no tests collected"; the CLI maps that to exit status 0.
 - A new assertion should be seen to fail once (temporarily change the expected value) before it is trusted.
 
 ## Before finishing a change

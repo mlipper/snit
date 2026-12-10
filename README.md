@@ -214,6 +214,7 @@ Offline tests in `tests/` cover only the CLI, CSV loader and matcher; the live c
 `pkm` returns pytest's exit status: `0` means all selected checks passed, `1` means assertion
 failures, and `4` means a pytest/CSV configuration error. Other pytest statuses are preserved;
 missing CLI paths or a missing `base_url` return `2`. No collected checks returns `5`, not success.
+`--dump` returns `0` after printing and sends no requests.
 JUnit reports include CSV case IDs as test properties.
 
 The GitHub Actions workflow runs offline tests on pushes and pull requests. Its manual
