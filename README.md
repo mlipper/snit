@@ -33,12 +33,55 @@ uv run snit suites/geoclient/shared --env staging
 uv run snit suites/geoclient/shared/test_bbl.tavern.yaml --base-url "$SNIT_BASE_URL"
 ```
 
-`--env staging` loads `configs/staging.yaml`; the example configurations use placeholder URLs.
-`--config-dir` selects another configuration directory. `-f`, `--global-cfg` loads additional
-configuration files, and `--var KEY=VALUE` supplies extra variables. Both are repeatable.
+## Configuration
+
+Tests read their settings from Tavern variables. The command line can set them in two ways, by
+loading config files or by giving target and request settings directly.
+
+**Tavern configuration** chooses which files to load:
+
+| Option | Meaning |
+|---|---|
+| `-e`, `--env NAME` | Load `<config-dir>/NAME.yaml`; the example configurations use placeholder URLs |
+| `--config-dir DIR` | Where `--env` looks (default `configs`); no effect without `--env` |
+| `-f`, `--global-cfg FILE` | Load a config file from any path; repeatable |
+
 `--global-cfg` is part of Tavern's configuration API: each file is a Tavern global config, passed to
-Tavern's `--tavern-global-cfg` option.
-`--base-url` and `--var` override environment configuration values.
+Tavern's `--tavern-global-cfg` option. It has the same format as `suites/geoclient/common.yaml`.
+
+**Target and request settings** set individual variables, without a file:
+
+| Option | Environment variable | Tavern variable |
+|---|---|---|
+| `-b`, `--base-url` | `SNIT_BASE_URL` | `base_url` |
+| `--var KEY=VALUE` (repeatable) | | `KEY` |
+| `--api-key-name`, `--api-key`, `--api-key-in` | `SNIT_API_KEY*` | `snit_api_key*` (see [API keys](#api-keys)) |
+
+For the same variable, the last source wins:
+
+1. The `--env` file
+2. `--global-cfg` files, in the order given
+3. Environment variables
+4. Command-line settings
+5. Files that a test pulls in with `!include`
+
+### Edge cases
+
+- **Included files beat the command line.** A `base_url` in `common.yaml` silently overrides
+  `--base-url`. The same line in a `-f` file is only a default. Keep deployment settings in config
+  files, and shared test data and stages in included files.
+- **An included file can't be the only source of `base_url`.** `snit` exits with status 2 unless the
+  command line, the environment or a config file defines it.
+- **`SNIT_BASE_URL` beats config files,** even ones you name with `--env` or `-f`. A value left
+  exported in your shell redirects the run.
+- **`--env` loads first,** wherever it appears on the command line, so `-f` files override it.
+- **`--var` beats the dedicated options:** `--var base_url=...` overrides `--base-url`.
+- **A literal value in a test file is not a variable.** A stage with a hardcoded URL, header or
+  parameter keeps it.
+- **Direct `pytest` runs** ignore `snit`'s options and `SNIT_*` variables. Load files with
+  `--tavern-global-cfg`.
+- **Relative paths,** including `configs/`, resolve from the directory where you run the command.
+
 `-k` filters checks, `--verbose` increases output, and `--dump` prints the requests and CSV assertions
 without calling the service.
 
@@ -53,8 +96,7 @@ needs to change. Set a name and a value:
 | `snit_api_key` | `SNIT_API_KEY` | `--api-key` |
 | `snit_api_key_in`: `header` (default) or `query` | `SNIT_API_KEY_IN` | `--api-key-in` |
 
-Each setting is resolved separately, and the last source wins: the `--env` file, `--global-cfg`
-files, environment variables, then CLI options. A config file can name the header and read the value
+Each setting is resolved separately, in the order given under [Configuration](#configuration). A config file can name the header and read the value
 from any environment variable:
 
 ```yaml
@@ -71,13 +113,10 @@ uv run snit suites/geoclient/shared --base-url "$SNIT_BASE_URL" \
   --api-key-name Ocp-Apim-Subscription-Key
 ```
 
-The usual Tavern rules still apply on top of this:
+The [edge cases](#edge-cases) above apply, and also:
 
-- Variables in a file pulled in with `!include` override global config and CLI values.
 - A stage that sets the same header or query parameter keeps its own value, for example to check that
   a bad key is rejected.
-- `--var snit_api_key=...` overrides `--api-key`, as `--var base_url=...` overrides `--base-url`.
-- With `pytest` directly, only the Tavern variables apply.
 - A value saved by an earlier stage is not used as the key.
 
 Treat logs as sensitive. Tavern's missing-variable errors print all variables, including the key and

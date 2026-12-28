@@ -27,61 +27,69 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Tavern files or service suite directories (e.g. suites/geoclient/shared)",
     )
-    parser.add_argument(
+    config = parser.add_argument_group(
+        "Tavern configuration", "Choose which Tavern global config files to load"
+    )
+    config.add_argument(
+        "-e",
+        "--env",
+        help="Load <config-dir>/<env>.yaml as a global config (e.g. dev, staging)",
+    )
+    config.add_argument(
+        "--config-dir",
+        type=Path,
+        default=Path("configs"),
+        help="Directory holding environment configs (default: configs)",
+    )
+    config.add_argument(
+        "-f",
+        "--global-cfg",
+        action="append",
+        default=[],
+        type=Path,
+        help="Tavern global config file, passed to --tavern-global-cfg; repeatable",
+    )
+    request = parser.add_argument_group(
+        "target and request settings",
+        "Set Tavern variables; these override the same variables in global config files",
+    )
+    request.add_argument(
         "-b",
         "--base-url",
         default=os.environ.get("SNIT_BASE_URL"),
         help="Exposed to tests as {base_url} (env: SNIT_BASE_URL)",
     )
-    parser.add_argument(
+    request.add_argument(
         "--var",
         action="append",
         default=[],
         metavar="KEY=VALUE",
         help="Extra variable exposed to tests as {KEY}; repeatable",
     )
-    parser.add_argument(
+    request.add_argument(
         "--api-key-name",
         default=os.environ.get("SNIT_API_KEY_NAME"),
         help="Header or query parameter that carries the API key (env: SNIT_API_KEY_NAME)",
     )
-    parser.add_argument(
+    request.add_argument(
         "--api-key",
         default=os.environ.get("SNIT_API_KEY"),
         help="API key; prefer the environment variable (env: SNIT_API_KEY)",
     )
-    parser.add_argument(
+    request.add_argument(
         "--api-key-in",
         default=os.environ.get("SNIT_API_KEY_IN"),
         help="Send the API key as a 'header' (default) or 'query' parameter (env: SNIT_API_KEY_IN)",
     )
-    parser.add_argument(
-        "-e",
-        "--env",
-        help="Load <config-dir>/<env>.yaml as a global config (e.g. dev, staging)",
-    )
-    parser.add_argument(
-        "--config-dir",
-        type=Path,
-        default=Path("configs"),
-        help="Directory holding environment configs (default: configs)",
-    )
-    parser.add_argument(
-        "-f",
-        "--global-cfg",
-        action="append",
-        default=[],
-        type=Path,
-        help="Tavern global config file (shared variables, auth, etc.); repeatable",
-    )
-    parser.add_argument("--junit-xml", type=Path, help="Write a JUnit XML report (for CI)")
-    parser.add_argument(
+    output = parser.add_argument_group("run and output")
+    output.add_argument("--junit-xml", type=Path, help="Write a JUnit XML report (for CI)")
+    output.add_argument(
         "--dump",
         action="store_true",
         help="Print the requests and CSV assertions without calling the service",
     )
-    parser.add_argument("-k", dest="keyword", help="Only run tests matching this expression")
-    parser.add_argument("--verbose", action="store_true", help="Verbose pytest output")
+    output.add_argument("-k", dest="keyword", help="Only run tests matching this expression")
+    output.add_argument("--verbose", action="store_true", help="Verbose pytest output")
     return parser
 
 
