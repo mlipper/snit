@@ -67,7 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Directory holding environment configs (default: configs)",
     )
     parser.add_argument(
-        "-c",
+        "-f",
         "--global-cfg",
         action="append",
         default=[],

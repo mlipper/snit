@@ -34,8 +34,10 @@ uv run snit suites/geoclient/shared/test_bbl.tavern.yaml --base-url "$SNIT_BASE_
 ```
 
 `--env staging` loads `configs/staging.yaml`; the example configurations use placeholder URLs.
-`--config-dir` selects another configuration directory. `--global-cfg` loads additional Tavern
+`--config-dir` selects another configuration directory. `-f`, `--global-cfg` loads additional
 configuration files, and `--var KEY=VALUE` supplies extra variables. Both are repeatable.
+`--global-cfg` is part of Tavern's configuration API: each file is a Tavern global config, passed to
+Tavern's `--tavern-global-cfg` option.
 `--base-url` and `--var` override environment configuration values.
 `-k` filters checks, `--verbose` increases output, and `--dump` prints the requests and CSV assertions
 without calling the service.

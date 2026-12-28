@@ -132,7 +132,7 @@ def test_all_global_configs_load_and_cli_values_override(tmp_path: Path, server:
     )
     result = run_cli(
         "test_echo.tavern.yaml",
-        "--env", "local", "-c", "a.yaml", "-c", "b.yaml",
+        "--env", "local", "-f", "a.yaml", "-f", "b.yaml",
         "-b", server, "--var", "overridden=cli",
         cwd=tmp_path,
     )
@@ -424,7 +424,7 @@ def test_api_key_precedence(
     write_key_config(key_suite, snit_api_key_name="X-Key", snit_api_key="from-config")
     for name, value in env.items():
         monkeypatch.setenv(name, value)
-    result = run_cli(".", "-b", server, "-c", "key.yaml", *args, cwd=key_suite)
+    result = run_cli(".", "-b", server, "-f", "key.yaml", *args, cwd=key_suite)
     assert result.returncode == 0, result.stdout + result.stderr
     assert sent_headers() == [expected, expected]
 
