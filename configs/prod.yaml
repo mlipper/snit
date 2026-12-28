@@ -3,5 +3,6 @@ name: prod
 variables:
   base_url: https://api.example.com/api/v2
   snit_api_key_name: Ocp-Apim-Subscription-Key
-  snit_api_key: "aBc123XyZ"
+  # Export EXAMPLE_API_KEY (or SNIT_API_KEY) before using this file, or Tavern fails with an INTERNALERROR
+  snit_api_key: "{tavern.env_vars.EXAMPLE_API_KEY}"
   snit_api_key_in: header

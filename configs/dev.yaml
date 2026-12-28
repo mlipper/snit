@@ -3,5 +3,7 @@ name: dev
 variables:
   base_url: http://localhost:8080/service
   snit_api_key_name: key
-  snit_api_key: "ABC123XYZ"
+  # Putting a real key in a plain text config file is a bad idea: never commit one to version
+  # control. Use "{tavern.env_vars.NAME}" or the SNIT_API_KEY environment variable instead.
+  snit_api_key: "made-up-key"
   snit_api_key_in: query
