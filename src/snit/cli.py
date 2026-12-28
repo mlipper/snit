@@ -167,8 +167,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
             )
             cfgs.append(str(vars_cfg))
-        for cfg in cfgs:
-            pytest_args += ["--tavern-global-cfg", cfg]
+        if cfgs:
+            # Tavern keeps only the last occurrence of this option, so pass every file to one
+            pytest_args += ["--tavern-global-cfg", *cfgs]
         status = int(pytest.main(pytest_args))
     # Dumping deselects every check, which pytest reports as "no tests collected"
     return 0 if args.dump and status == pytest.ExitCode.NO_TESTS_COLLECTED else status

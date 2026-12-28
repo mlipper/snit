@@ -104,6 +104,33 @@ def test_env_config_supplies_base_url(tmp_path, server):
     assert result.returncode == 0, result.stdout
 
 
+def test_all_global_configs_load_and_cli_values_override(tmp_path: Path, server: str) -> None:
+    (tmp_path / "configs").mkdir()
+    (tmp_path / "configs" / "local.yaml").write_text(
+        "name: local\nvariables:\n  base_url: http://127.0.0.1:1\n  from_env: e\n"
+    )
+    (tmp_path / "a.yaml").write_text("name: a\nvariables:\n  from_a: a\n  overridden: config\n")
+    (tmp_path / "b.yaml").write_text("name: b\nvariables:\n  from_b: b\n")
+    (tmp_path / "test_echo.tavern.yaml").write_text(
+        "test_name: echo\n"
+        "stages:\n"
+        "  - name: echo\n"
+        "    request:\n"
+        '      url: "{base_url}/echo"\n'
+        '      params: {e: "{from_env}", a: "{from_a}", b: "{from_b}", o: "{overridden}"}\n'
+        "    response:\n"
+        "      json:\n"
+        '        args: {e: e, a: a, b: b, o: cli}\n'
+    )
+    result = run_cli(
+        "test_echo.tavern.yaml",
+        "--env", "local", "-c", "a.yaml", "-c", "b.yaml",
+        "-b", server, "--var", "overridden=cli",
+        cwd=tmp_path,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_missing_path_returns_2(tmp_path):
     assert run_cli("nope", cwd=tmp_path).returncode == 2
 
