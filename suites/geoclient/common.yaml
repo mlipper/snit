@@ -1,4 +1,27 @@
 ---
 name: Geoclient service
 description: Target URL is supplied by the CLI or a Tavern global config
+# Variables set here override --env, --global-cfg, environment variables and CLI options,
+# so keep deployment settings (base_url, API keys) in configs/ instead.
 variables: {}
+
+# Example: shared test data, used in a test file as "{default_borough}".
+# Replace "variables: {}" above with:
+#
+# variables:
+#   default_borough: manhattan
+#   my_value: "{tavern.env_vars.MY_VALUE}"  # read from the environment; quotes are required
+#
+# Example: a stage shared between test files. A test includes it in its "stages" list with:
+#   - type: ref
+#     id: check_version
+#
+# stages:
+#   - id: check_version
+#     name: Service is up
+#     request:
+#       url: "{base_url}/version"
+#       params:
+#         f: json
+#     response:
+#       status_code: 200

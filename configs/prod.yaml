@@ -1,3 +1,7 @@
+# This is only an example. It will need to be customized for your environment.
 name: prod
 variables:
-  base_url: https://api.example.com
+  base_url: https://api.example.com/api/v2
+  snit_api_key_name: Ocp-Apim-Subscription-Key
+  snit_api_key: "aBc123XyZ"
+  snit_api_key_in: header

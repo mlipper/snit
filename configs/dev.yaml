@@ -1,3 +1,7 @@
+# This is only an example. It will need to be customized for your environment.
 name: dev
 variables:
-  base_url: http://localhost:8000
+  base_url: http://localhost:8080/service
+  snit_api_key_name: key
+  snit_api_key: "ABC123XYZ"
+  snit_api_key_in: query
