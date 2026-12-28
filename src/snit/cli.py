@@ -41,6 +41,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="Extra variable exposed to tests as {KEY}; repeatable",
     )
     parser.add_argument(
+        "--api-key-name",
+        default=os.environ.get("SNIT_API_KEY_NAME"),
+        help="Header or query parameter that carries the API key (env: SNIT_API_KEY_NAME)",
+    )
+    parser.add_argument(
+        "--api-key",
+        default=os.environ.get("SNIT_API_KEY"),
+        help="API key; prefer the environment variable (env: SNIT_API_KEY)",
+    )
+    parser.add_argument(
+        "--api-key-in",
+        default=os.environ.get("SNIT_API_KEY_IN"),
+        help="Send the API key as a 'header' (default) or 'query' parameter (env: SNIT_API_KEY_IN)",
+    )
+    parser.add_argument(
         "-e",
         "--env",
         help="Load <config-dir>/<env>.yaml as a global config (e.g. dev, staging)",
@@ -94,6 +109,27 @@ def parse_vars(base_url: str | None, pairs: Sequence[str]) -> dict[str, str]:
     return variables
 
 
+def api_key_vars(args: argparse.Namespace) -> dict[str, str]:
+    """Convert the API key options into Tavern variables.
+
+    Args:
+        args: Parsed command-line arguments.
+
+    Returns:
+        The snit_api_key* variables that were given, escaped so Tavern keeps them literal.
+    """
+    options = {
+        "snit_api_key_name": args.api_key_name,
+        "snit_api_key": args.api_key,
+        "snit_api_key_in": args.api_key_in,
+    }
+    return {
+        name: value.replace("{", "{{").replace("}", "}}")
+        for name, value in options.items()
+        if value
+    }
+
+
 def defines_base_url(variables: dict[str, str], configs: Sequence[Path]) -> bool:
     """Check if base_url is defined in variables or any Tavern global config file.
 
@@ -138,7 +174,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"snit: not found: {', '.join(missing)}", file=sys.stderr)
         return 2
 
-    variables = parse_vars(args.base_url, args.var)
+    # --var comes last so it wins, as it does over --base-url
+    variables = api_key_vars(args) | parse_vars(args.base_url, args.var)
     if not args.dump and not defines_base_url(variables, args.global_cfg):
         print(
             "snit: no target service; set --base-url, SNIT_BASE_URL, or a config with variables.base_url",

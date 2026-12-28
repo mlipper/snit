@@ -17,6 +17,7 @@ snit = "snit:main"
 
 [project.entry-points.pytest11]
 snit_csv_requests = "snit.csv_requests"
+snit_api_key = "snit.api_key"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]

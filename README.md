@@ -40,6 +40,49 @@ configuration files, and `--var KEY=VALUE` supplies extra variables. Both are re
 `-k` filters checks, `--verbose` increases output, and `--dump` prints the requests and CSV assertions
 without calling the service.
 
+## API keys
+
+If you configure an API key, `snit` adds it to every HTTP request under `base_url`. No test file
+needs to change. Set a name and a value:
+
+| Tavern variable | Environment variable | CLI option |
+|---|---|---|
+| `snit_api_key_name` | `SNIT_API_KEY_NAME` | `--api-key-name` |
+| `snit_api_key` | `SNIT_API_KEY` | `--api-key` |
+| `snit_api_key_in`: `header` (default) or `query` | `SNIT_API_KEY_IN` | `--api-key-in` |
+
+Each setting is resolved separately, and the last source wins: the `--env` file, `--global-cfg`
+files, environment variables, then CLI options. A config file can name the header and read the value
+from any environment variable:
+
+```yaml
+name: staging
+variables:
+  base_url: https://staging.example.com
+  snit_api_key_name: Ocp-Apim-Subscription-Key
+  snit_api_key: "{tavern.env_vars.GEOCLIENT_API_KEY}"
+```
+
+```bash
+export SNIT_API_KEY=...
+uv run snit suites/geoclient/shared --base-url "$SNIT_BASE_URL" \
+  --api-key-name Ocp-Apim-Subscription-Key
+```
+
+The usual Tavern rules still apply on top of this:
+
+- Variables in a file pulled in with `!include` override global config and CLI values.
+- A stage that sets the same header or query parameter keeps its own value, for example to check that
+  a bad key is rejected.
+- `--var snit_api_key=...` overrides `--api-key`, as `--var base_url=...` overrides `--base-url`.
+- With `pytest` directly, only the Tavern variables apply.
+- A value saved by an earlier stage is not used as the key.
+
+Treat logs as sensitive. Tavern's missing-variable errors print all variables, including the key and
+your environment, and connection errors print the URL, including a key sent in the query string.
+A key given with `--api-key` or `--var` also appears in shell history and process lists, so prefer
+the environment variable.
+
 ## Service and release suites
 
 ```text

@@ -12,8 +12,9 @@ suite, not the runner's core. Assertions use live responses only. See [README.md
 
 | Path | Purpose |
 |---|---|
-| `src/snit/cli.py` | The `snit` CLI: builds pytest arguments, writes a temporary Tavern global config for `{base_url}` and `--var` values, then calls `pytest.main()` |
+| `src/snit/cli.py` | The `snit` CLI: builds pytest arguments, writes a temporary Tavern global config for `{base_url}`, `--api-key*` and `--var` values, then calls `pytest.main()` |
 | `src/snit/csv_requests.py` | Registered pytest plugin: resolves CSV case IDs into GET query parameters and `expect.`/`where.` expectations before Tavern validates tests; registers the `!csv_cases` YAML tag and `--snit-dump` |
+| `src/snit/api_key.py` | Registered pytest plugin: adds the key from the `snit_api_key*` Tavern variables to requests under `base_url` through Tavern's request hooks |
 | `src/snit/expectations.py` | Expectation paths, matchers (`re:`, `*`, `<empty>`, `lit:`), `where` selection, and the `verify_response` function the plugin adds to each CSV case |
 | `suites/<service>/shared/` | Reusable contract checks: `test_<endpoint>.tavern.yaml` and optional `requests/<endpoint>.csv` |
 | `suites/<service>/v<version>/` | Additive release-specific checks and bug regressions |
@@ -107,6 +108,8 @@ Observed against Geoclient 2.0.4; re-check them if the service version changes.
   `"{saved}"` in a second stage (see `test_version.tavern.yaml`).
 - The CLI loads `configs/` with `--env`; direct pytest needs `--tavern-global-cfg`.
   Shared suite includes must not override deployment URLs.
+- The API key plugin uses Tavern's `pytest_tavern_beta_*` hooks and re-merges `includes` variables itself,
+  because the request hook receives no variables. Re-run the offline tests after upgrading Tavern.
 - The CSV plugin depends on Tavern 3.7.2 internals: it edits `YamlItem.spec` in
   `pytest_collection_modifyitems` and registers `!csv_cases` on Tavern's `IncludeLoader`. Re-run the offline
   tests and `--dump` after upgrading Tavern. `--dump` deselects every item, so pytest itself reports

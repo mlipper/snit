@@ -29,10 +29,17 @@ stages:
 class Handler(BaseHTTPRequestHandler):
     status = "ok"
     request_count = 0
+    seen: list[tuple[dict[str, str], dict[str, str]]] = []
 
     def do_GET(self):
         type(self).request_count += 1
         url = urlsplit(self.path)
+        type(self).seen.append(
+            (
+                {name.lower(): value for name, value in self.headers.items()},
+                {name: values[0] for name, values in parse_qs(url.query).items()},
+            )
+        )
         if url.path == "/echo":
             payload = {"args": {key: values[0] for key, values in parse_qs(url.query).items()}}
         elif url.path == "/nested":
@@ -53,6 +60,7 @@ class Handler(BaseHTTPRequestHandler):
 @pytest.fixture
 def server():
     Handler.request_count = 0
+    Handler.seen = []
     srv = HTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_port}"
@@ -359,4 +367,172 @@ def test_dump_prints_assertions_without_a_target_or_requests(tmp_path: Path, ser
     assert 'code == "00"' in result.stdout
     assert "results[borough=3].borough == " in result.stdout
     assert "status_code == 200" in result.stdout
+    assert Handler.request_count == 0
+
+
+KEY_CHECK = """\
+test_name: key
+
+stages:
+  - name: first
+    request:
+      url: "{base_url}/version"
+    response:
+      status_code: 200
+  - name: second
+    request:
+      url: "{base_url}/version"
+    response:
+      status_code: 200
+"""
+
+
+@pytest.fixture
+def key_suite(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    for name in ("SNIT_API_KEY", "SNIT_API_KEY_NAME", "SNIT_API_KEY_IN"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "test_key.tavern.yaml").write_text(KEY_CHECK)
+    return tmp_path
+
+
+def write_key_config(directory: Path, **variables: str) -> None:
+    lines = "".join(f"  {name}: '{value}'\n" for name, value in variables.items())
+    (directory / "key.yaml").write_text(f"name: key\nvariables:\n{lines}")
+
+
+def sent_headers(name: str = "x-key") -> list[str | None]:
+    return [headers.get(name) for headers, _ in Handler.seen]
+
+
+@pytest.mark.parametrize(
+    "env, args, expected",
+    [
+        ({}, [], "from-config"),
+        ({"SNIT_API_KEY": "from-env"}, [], "from-env"),
+        ({"SNIT_API_KEY": "from-env"}, ["--api-key", "from-flag"], "from-flag"),
+        ({}, ["--api-key", "from-flag", "--var", "snit_api_key=from-var"], "from-var"),
+    ],
+)
+def test_api_key_precedence(
+    key_suite: Path,
+    server: str,
+    monkeypatch: pytest.MonkeyPatch,
+    env: dict[str, str],
+    args: list[str],
+    expected: str,
+) -> None:
+    write_key_config(key_suite, snit_api_key_name="X-Key", snit_api_key="from-config")
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    result = run_cli(".", "-b", server, "-c", "key.yaml", *args, cwd=key_suite)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert sent_headers() == [expected, expected]
+
+
+def test_api_key_is_not_sent_unless_configured(key_suite: Path, server: str) -> None:
+    result = run_cli(".", "-b", server, "--var", "api_key=unrelated", cwd=key_suite)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert sent_headers() == [None, None]
+
+
+def test_api_key_name_from_env_and_literal_braces(
+    key_suite: Path, server: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SNIT_API_KEY_NAME", "X-Key")
+    result = run_cli(".", "-b", server, "--api-key", "a{b}c", cwd=key_suite)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert sent_headers() == ["a{b}c", "a{b}c"]
+
+
+def test_api_key_can_be_sent_as_query_parameter(key_suite: Path, server: str) -> None:
+    result = run_cli(
+        ".", "-b", server,
+        "--api-key-name", "key", "--api-key", "secret", "--api-key-in", "query",
+        cwd=key_suite,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert [query for _, query in Handler.seen] == [{"key": "secret"}] * 2
+    assert sent_headers("key") == [None, None]
+
+
+@pytest.mark.parametrize(
+    "location, request_yaml",
+    [
+        ("header", "      headers: {x-key: stage}\n"),
+        ("query", "      params: {X-Key: stage}\n"),
+    ],
+)
+def test_stage_value_wins_over_configured_api_key(
+    key_suite: Path, server: str, location: str, request_yaml: str
+) -> None:
+    (key_suite / "test_key.tavern.yaml").write_text(
+        KEY_CHECK.replace("    response:", request_yaml + "    response:", 1)
+    )
+    result = run_cli(
+        ".", "-b", server,
+        "--api-key-name", "X-Key", "--api-key", "configured", "--api-key-in", location,
+        cwd=key_suite,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    sent = [
+        headers.get("x-key") if location == "header" else query.get("X-Key")
+        for headers, query in Handler.seen
+    ]
+    assert sent == ["stage", "configured"]
+
+
+def test_included_variables_win_over_cli_api_key(key_suite: Path, server: str) -> None:
+    (key_suite / "common.yaml").write_text(
+        "name: common\nvariables:\n  snit_api_key: from-include\n"
+    )
+    (key_suite / "test_key.tavern.yaml").write_text(
+        KEY_CHECK.replace("test_name: key\n", "test_name: key\nincludes:\n  - !include common.yaml\n")
+    )
+    result = run_cli(".", "-b", server, "--api-key-name", "X-Key", "--api-key", "cli", cwd=key_suite)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert sent_headers() == ["from-include", "from-include"]
+
+
+def test_api_key_is_only_sent_under_base_url(key_suite: Path, server: str) -> None:
+    (key_suite / "test_key.tavern.yaml").write_text(
+        KEY_CHECK.replace('"{base_url}/version"', f'"{server}/elsewhere"', 1)
+    )
+    result = run_cli(
+        ".", "-b", f"{server}/version", "--api-key-name", "X-Key", "--api-key", "secret",
+        cwd=key_suite,
+    )
+    # The second stage now requests <base_url>/version, which is still under base_url
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert sent_headers() == [None, "secret"]
+
+
+def test_direct_pytest_honors_api_key_config(key_suite: Path, server: str) -> None:
+    write_key_config(key_suite, base_url=server, snit_api_key_name="X-Key", snit_api_key="direct")
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "test_key.tavern.yaml", "--tavern-global-cfg", "key.yaml"],
+        cwd=key_suite,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert sent_headers() == ["direct", "direct"]
+
+
+@pytest.mark.parametrize(
+    "args, message",
+    [
+        (["--api-key-name", "X-Key"], "must be set together"),
+        (["--api-key", "secret"], "must be set together"),
+        (
+            ["--api-key-name", "X-Key", "--api-key", "secret", "--var", "snit_api_key_in=body"],
+            "must be 'header' or 'query'",
+        ),
+    ],
+)
+def test_invalid_api_key_settings_fail_before_requests(
+    key_suite: Path, server: str, args: list[str], message: str
+) -> None:
+    result = run_cli(".", "-b", server, *args, cwd=key_suite)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert message in result.stdout
     assert Handler.request_count == 0
